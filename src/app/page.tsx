@@ -1,69 +1,951 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowUpRight,
+  Eye,
+  Globe,
+  History,
+  Lock,
+  Mic,
+  MicOff,
+  Moon,
+  Pause,
+  Play,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Sun,
+  Trash2,
+  Unlock,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import type { AnalyticsSnapshot } from "@/lib/ga4";
+import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
+import { AuroraBackground } from "@/components/ui/aurora-background";
+
+interface ChatEntry {
+  id: string;
+  query: string;
+  answer: string;
+  timestamp: string;
+}
+
+interface SiteOption {
+  id: string;
+  name: string;
+  url: string;
+  configured: boolean;
+}
+
+const CHAT_STORAGE_KEY = "hunarho-chat-history";
+
+const DEMO_CHAT_HISTORY: ChatEntry[] = [
+  {
+    id: "demo-1",
+    query: "How many people are active right now?",
+    answer:
+      "There are 27 active users on your website right now: 12 on Homepage, 8 on AVGC Lab, 5 on Courses.",
+    timestamp: "02:55 PM",
+  },
+  {
+    id: "demo-2",
+    query: "Are people on the AVGC Lab page?",
+    answer: "There are currently 8 active visitors on the AVGC Lab page.",
+    timestamp: "02:52 PM",
+  },
+  {
+    id: "demo-3",
+    query: "Which countries are visitors coming from?",
+    answer: "Active visitors are coming from India with 19, United States with 4, United Arab Emirates with 2.",
+    timestamp: "02:48 PM",
+  },
+];
+
+function Sparkline({ values, height = 34 }: { values: number[]; height?: number }) {
+  if (values.length < 2) return null;
+  const current = values[values.length - 1];
+  const past = values[values.length - 2];
+  const isUp = current >= past;
+  const strokeColor = isUp ? "#38a176" : "#ef4444";
+  const pct = past > 0 ? Math.round(((current - past) / past) * 100) : 0;
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const width = 120;
+
+  const points = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * width;
+      const y = height - ((v - min) / range) * (height - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <div className="mt-2 flex items-end justify-between gap-2">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-8 w-28 overflow-visible">
+        <polyline
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={points}
+        />
+      </svg>
+      <span
+        className={`text-[11px] font-semibold tabular-nums ${isUp ? "text-status-live" : "text-red-500"
+          }`}
+      >
+        {isUp ? "▲" : "▼"} {Math.abs(pct)}%
+      </span>
+    </div>
+  );
+}
+
+const QUICK_COMMANDS = [
+  "How many people are active right now?",
+  "Which pages are getting the most traffic?",
+  "Are people on the AVGC Lab page?",
+  "Which countries are visitors coming from?",
+  "How many people visited today?",
+  "Show me the traffic sources",
+];
 
 export default function Home() {
+  const [darkMode, setDarkMode] = useState(false);
+  const [sites, setSites] = useState<SiteOption[]>([]);
+  const [selectedSite, setSelectedSite] = useState("hunarho");
+  const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
+  const [historySeries, setHistorySeries] = useState<{
+    activeUsers: number[];
+    todayVisitors: number[];
+    todayPageViews: number[];
+    pagesPerVisitor: number[];
+  }>({
+    activeUsers: [19, 22, 20, 25, 24, 27],
+    todayVisitors: [390, 412, 430, 445, 468, 486],
+    todayPageViews: [1080, 1140, 1210, 1250, 1310, 1342],
+    pagesPerVisitor: [2.7, 2.8, 2.8, 2.8, 2.8, 2.8],
+  });
+  const [queryText, setQueryText] = useState("");
+  const [lastQuery, setLastQuery] = useState("");
+  const [assistantAnswer, setAssistantAnswer] = useState(
+    "Click the microphone and ask me about your live website traffic."
+  );
+  const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
+  const [voiceSessionActive, setVoiceSessionActive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const startYRef = useRef<number | null>(null);
+  const marqueeRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingMarqueeRef = useRef(false);
+  const marqueeStartXRef = useRef(0);
+  const marqueeScrollLeftRef = useRef(0);
+  const marqueeDraggedRef = useRef(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("hunarho-theme");
+    const prefersDark =
+      saved === "dark" ||
+      (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setDarkMode(prefersDark);
+    document.documentElement.classList.toggle("dark", prefersDark);
+
+    try {
+      const savedChat = localStorage.getItem(CHAT_STORAGE_KEY);
+      if (savedChat) {
+        const parsed = JSON.parse(savedChat) as ChatEntry[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setChatHistory(parsed);
+          setLastQuery(parsed[0].query);
+          setAssistantAnswer(parsed[0].answer);
+          return;
+        }
+      }
+      setChatHistory(DEMO_CHAT_HISTORY);
+      setLastQuery(DEMO_CHAT_HISTORY[0].query);
+      setAssistantAnswer(DEMO_CHAT_HISTORY[0].answer);
+    } catch {
+      setChatHistory(DEMO_CHAT_HISTORY);
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("hunarho-theme", next ? "dark" : "light");
+  };
+
+  const fetchSnapshot = useCallback(async (siteId = selectedSite) => {
+    try {
+      const res = await fetch(`/api/analytics?site=${encodeURIComponent(siteId)}`);
+      if (res.ok) {
+        const data = (await res.json()) as AnalyticsSnapshot & { sites?: SiteOption[] };
+        if (data.sites) setSites(data.sites);
+        setSnapshot(data);
+      }
+    } catch (err) {
+      console.error("Failed to load snapshot:", err);
+    }
+  }, [selectedSite]);
+
+  useEffect(() => {
+    fetchSnapshot(selectedSite);
+    fetch("/api/analytics/history?limit=12")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res: { records?: AnalyticsSnapshot[] } | null) => {
+        const recs = res?.records?.filter((r) => !selectedSite || selectedSite === "all" || r.siteId === selectedSite);
+        if (recs && recs.length >= 2) {
+          const ordered = [...recs].reverse();
+          setHistorySeries({
+            activeUsers: ordered.map((r) => r.activeUsers),
+            todayVisitors: ordered.map((r) => r.todayVisitors),
+            todayPageViews: ordered.map((r) => r.todayPageViews),
+            pagesPerVisitor: ordered.map((r) =>
+              r.todayVisitors > 0 ? Number((r.todayPageViews / r.todayVisitors).toFixed(1)) : 0
+            ),
+          });
+        }
+      })
+      .catch(() => { });
+  }, [fetchSnapshot, selectedSite]);
+
+  const askAssistant = useCallback(
+    async (text: string, shouldSpeak = true) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      setLoading(true);
+      setLastQuery(trimmed);
+
+      try {
+        const res = await fetch("/api/analytics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: trimmed, site: selectedSite }),
+        });
+        const data = await res.json();
+        if (data.answer) {
+          setAssistantAnswer(data.answer);
+          if (shouldSpeak && voiceOutputEnabled) speak(data.answer);
+
+          const entry: ChatEntry = {
+            id: `${Date.now()}`,
+            query: trimmed,
+            answer: data.answer,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          };
+          setChatHistory((prev) => {
+            const updated = [entry, ...prev].slice(0, 50);
+            localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(updated));
+            return updated;
+          });
+        }
+        if (data.snapshot) {
+          setSnapshot(data.snapshot);
+        }
+      } catch {
+        setAssistantAnswer("Sorry, I couldn't reach the analytics server.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const {
+    supported,
+    isListening,
+    isLocked,
+    isSpeaking,
+    lastAudioUrl,
+    error,
+    startListening,
+    stopListening,
+    toggleLock,
+    speak,
+  } = useVoiceAssistant((transcript) => {
+    setQueryText(transcript);
+    askAssistant(transcript, true);
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    askAssistant(queryText, true);
+  };
+
+  const clearChatHistory = () => {
+    setChatHistory([]);
+    localStorage.removeItem(CHAT_STORAGE_KEY);
+  };
+
+  const maxPageUsers = Math.max(...(snapshot?.topPages.map((p) => p.activeUsers) ?? [1]), 1);
+  const maxCountryUsers = Math.max(...(snapshot?.topCountries.map((c) => c.activeUsers) ?? [1]), 1);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <AuroraBackground className="overflow-x-hidden">
+      {/* Subtle Gemini-Live-inspired Ambient Brand Glow */}
+      <div className="animate-gemini-glow pointer-events-none fixed inset-x-0 bottom-0 h-80 bg-gradient-to-t from-brand-primary/18 via-[#1d4ed8]/10 to-transparent blur-3xl dark:from-brand-primary/30 dark:via-[#1d4ed8]/18" />
+      {/* Floating Command Header */}
+      <header className="sticky top-3 z-20 px-3 sm:px-6">
+        <div className="glass-panel mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
+          {/* Brand */}
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 ring-1 ring-brand-primary/20">
+              <img
+                src="/hunarho_small_logo.png"
+                alt="Hunarho Logo"
+                className="h-7 w-7 rounded-lg object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-normal leading-tight tracking-tight sm:text-base">
+                  Hunarho <span className="font-semibold">Analytics AI</span>
+                </h1>
+              </div>
+              <p className="hidden text-[11px] text-text-muted sm:block">
+                Voice-Controlled Command Centre
+              </p>
+            </div>
+          </div>
+
+          {/* Right Toolbar */}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="group inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-surface/80 px-3.5 py-1.5 text-xs font-semibold text-text-primary shadow-xs hover:-translate-y-0.5 hover:border-brand-primary/60 hover:shadow-md transition-all cursor-pointer"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <History className="h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight transition-transform group-hover:rotate-[-12deg]" />
+              <span className="hidden sm:inline">Recent Chat</span>
+              {chatHistory.length > 0 && (
+                <span className="rounded-full bg-brand-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-brand-primary dark:bg-brand-highlight/20 dark:text-brand-highlight">
+                  {chatHistory.length}
+                </span>
+              )}
+            </button>
+
+            <Link
+              href="/analytics"
+              className="group inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-brand-primary to-[#4f46e5] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all sm:gap-1.5 sm:px-3.5 sm:text-xs"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <span>Detailed</span>
+              <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
+
+            {/* Grouped Utility Actions */}
+            <div className="flex items-center divide-x divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-primary/80">
+              <button
+                onClick={() => setVoiceOutputEnabled((v) => !v)}
+                title={voiceOutputEnabled ? "Mute assistant voice" : "Unmute assistant voice"}
+                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
+              >
+                {voiceOutputEnabled ? (
+                  <Volume2 className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
+                ) : (
+                  <VolumeX className="h-4 w-4" />
+                )}
+              </button>
+
+              <button
+                onClick={() => fetchSnapshot(selectedSite)}
+                title="Refresh analytics"
+                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+
+              <button
+                onClick={toggleTheme}
+                title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
+              >
+                {darkMode ? (
+                  <Sun className="h-4 w-4 text-brand-highlight" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
+        {/* Voice Command Hero */}
+        <section className="glass-panel relative w-full min-w-0 overflow-hidden rounded-2xl border border-border-subtle p-4 sm:rounded-3xl sm:p-10">
+          {/* Subtle Brand Ambient Glow */}
+          <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/10 blur-3xl dark:bg-brand-primary/20" />
+
+          <div className="relative flex w-full min-w-0 flex-col items-center text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-accent-soft/60 px-3 py-1 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
+              {isListening
+                ? "Listening..."
+                : loading
+                  ? "Analyzing GA4..."
+                  : "Ready for Voice Command"}
+            </span>
+
+            <div className="relative mt-10 flex flex-col items-center">
+              {/* Slide-up Lock Track (visible while holding, positioned cleanly above mic) */}
+              {isListening && !isLocked && (
+                <div
+                  className={`glass-panel pointer-events-none absolute -top-18 flex h-14 w-10 flex-col items-center justify-center gap-1 rounded-full border transition-all duration-150 ${dragY <= -40
+                    ? "border-brand-highlight bg-brand-highlight text-[#414042] scale-110 shadow-[0_0_24px_rgba(255,197,58,0.45)]"
+                    : "border-border-subtle text-text-muted animate-fade-up shadow-lg"
+                    }`}
+                >
+                  <Lock className={`h-4 w-4 ${dragY <= -40 ? "animate-bounce" : ""}`} />
+                  <span className="text-[10px] leading-none opacity-75">↑</span>
+                </div>
+              )}
+
+              <div className="relative">
+                {isListening && (
+                  <span className="absolute inset-0 rounded-full bg-brand-highlight/40 animate-ping" />
+                )}
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    if (isLocked) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    startYRef.current = e.clientY;
+                    setDragY(0);
+                    setVoiceSessionActive(true);
+                    startListening(false);
+                  }}
+                  onPointerMove={(e) => {
+                    if (startYRef.current === null || isLocked) return;
+                    const delta = Math.max(-72, Math.min(0, e.clientY - startYRef.current));
+                    setDragY(delta);
+                    if (delta <= -56) {
+                      startYRef.current = null;
+                      setDragY(0);
+                      startListening(true);
+                    }
+                  }}
+                  onPointerUp={() => {
+                    startYRef.current = null;
+                    setDragY(0);
+                    if (!isLocked && isListening) stopListening();
+                  }}
+                  onPointerCancel={() => {
+                    startYRef.current = null;
+                    setDragY(0);
+                    if (!isLocked && isListening) stopListening();
+                  }}
+                  onClick={() => {
+                    if (isLocked) stopListening();
+                  }}
+                  disabled={!supported || loading}
+                  style={{ transform: `translateY(${dragY}px)` }}
+                  className={`relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full transition-shadow cursor-pointer sm:h-22 sm:w-22 ${isListening
+                    ? "bg-brand-highlight text-[#414042] ring-8 ring-brand-highlight/25 shadow-xl"
+                    : "bg-brand-primary text-white hover:scale-105 hover:shadow-xl shadow-lg"
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  aria-label={isLocked ? "Stop locked microphone" : "Hold to speak, slide up to lock"}
+                  title={isLocked ? "Tap to stop" : "Hold to speak, slide up to lock"}
+                >
+                  {isLocked ? (
+                    <Lock className="h-8 w-8" />
+                  ) : isListening ? (
+                    <MicOff className="h-8 w-8" />
+                  ) : (
+                    <Mic className="h-8 w-8" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-text-muted">
+              {isLocked
+                ? "Microphone locked on — tap the Lock button to stop"
+                : isSpeaking
+                  ? "Assistant is speaking..."
+                  : "Hold mic to speak • Slide up to lock"}
+            </p>
+
+            {/* Live Conversation opens in full-screen Gemini Live overlay */}
+
+            <h2 className="mt-5 text-2xl font-normal leading-tight sm:text-3xl">
+              {isListening
+                ? "Speak your analytics question..."
+                : loading
+                  ? "Fetching live insights..."
+                  : "How can I help you today?"}
+            </h2>
+
+            {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
+            {!supported && (
+              <p className="mt-2 text-xs text-text-muted">
+                Voice recognition works best in Chrome or Edge. You can type your question below.
+              </p>
+            )}
+
+            {/* Text Fallback Input */}
+            <form onSubmit={handleSubmit} className="mt-4 flex w-full max-w-2xl flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={queryText}
+                onChange={(e) => setQueryText(e.target.value)}
+                placeholder='Ask e.g. "How many people are on AVGC Lab?"'
+                className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm outline-none focus:border-brand-primary transition"
+              />
+              <button
+                type="submit"
+                disabled={loading || !queryText.trim()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 transition cursor-pointer sm:w-auto"
+              >
+                <Send className="h-4 w-4" />
+                Ask
+              </button>
+            </form>
+
+            {/* Quick Command Marquee (draggable left/right) */}
+            <div
+              ref={marqueeRef}
+              onPointerDown={(e) => {
+                if (!marqueeRef.current) return;
+                isDraggingMarqueeRef.current = true;
+                marqueeDraggedRef.current = false;
+                marqueeStartXRef.current = e.clientX;
+                marqueeScrollLeftRef.current = marqueeRef.current.scrollLeft;
+              }}
+              onPointerMove={(e) => {
+                if (!isDraggingMarqueeRef.current || !marqueeRef.current) return;
+                const dx = e.clientX - marqueeStartXRef.current;
+                if (Math.abs(dx) > 4) marqueeDraggedRef.current = true;
+                marqueeRef.current.scrollLeft = marqueeScrollLeftRef.current - dx;
+              }}
+              onPointerUp={() => {
+                isDraggingMarqueeRef.current = false;
+              }}
+              onPointerLeave={() => {
+                isDraggingMarqueeRef.current = false;
+              }}
+              className="mt-5 w-full max-w-5xl overflow-x-auto select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+            >
+              <div className="flex w-max animate-marquee gap-2.5 hover:[animation-play-state:paused]">
+                {[...QUICK_COMMANDS, ...QUICK_COMMANDS].map((cmd, idx) => (
+                  <button
+                    key={`${cmd}-${idx}`}
+                    onClick={() => {
+                      if (marqueeDraggedRef.current) return;
+                      setQueryText(cmd);
+                      askAssistant(cmd, true);
+                    }}
+                    className="shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary transition cursor-pointer"
+                  >
+                    {cmd}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 1-Click Site Filter Tabs */}
+        {sites.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              type="button"
+              onClick={() => setSelectedSite("all")}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${selectedSite === "all"
+                ? "border-brand-primary bg-brand-primary text-white shadow-sm"
+                : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
+                }`}
+            >
+              All Websites ({sites.length})
+            </button>
+            {sites.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedSite(s.id)}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${selectedSite === s.id
+                  ? "border-brand-primary bg-brand-primary text-white shadow-sm"
+                  : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
+                  }`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Bento KPI Stats */}
+        <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
+          {/* Featured Live Card */}
+          <div className="glass-panel relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-brand-primary/30 p-4 sm:p-5 lg:col-span-1 lg:row-span-2">
+            <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Active Users
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-status-live/15 px-2.5 py-0.5 text-[10px] font-semibold text-status-live">
+                <span className="h-1.5 w-1.5 rounded-full bg-status-live animate-pulse" />
+                Live 30m
+              </span>
+            </div>
+            <div className="my-4">
+              <p className="text-5xl font-semibold tracking-tight tabular-nums">
+                {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
+              </p>
+              <p className="mt-1 text-xs text-text-muted">
+                {snapshot?.siteName ?? "Hunarho"} • Real-time
+              </p>
+            </div>
+            <Sparkline values={historySeries.activeUsers} height={38} />
+          </div>
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              Today&apos;s Visitors
+            </span>
+            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              {snapshot?.todayVisitors !== undefined ? snapshot.todayVisitors.toLocaleString() : "—"}
+            </p>
+            <Sparkline values={historySeries.todayVisitors} />
+          </div>
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              Today&apos;s Pageviews
+            </span>
+            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              {snapshot?.todayPageViews !== undefined ? snapshot.todayPageViews.toLocaleString() : "—"}
+            </p>
+            <Sparkline values={historySeries.todayPageViews} />
+          </div>
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              Pages / Visitor
+            </span>
+            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              {snapshot && snapshot.todayVisitors > 0
+                ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
+                : "—"}
+            </p>
+            <Sparkline values={historySeries.pagesPerVisitor} />
+          </div>
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Top Country
+              </span>
+              <span className="text-[11px] text-status-live font-semibold">
+                {snapshot?.topCountries?.[0] ? `${snapshot.topCountries[0].activeUsers} live` : ""}
+              </span>
+            </div>
+            <p className="mt-2.5 truncate text-xl font-semibold tracking-tight">
+              {snapshot?.topCountries?.[0]?.country ?? "—"}
+            </p>
+          </div>
+
+          <div className="glass-panel col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Top Traffic Source Today
+              </span>
+              <span className="text-[11px] font-semibold text-brand-primary dark:text-brand-highlight">
+                {snapshot?.topSources?.[0] ? `${snapshot.topSources[0].sessions} sessions` : ""}
+              </span>
+            </div>
+            <p className="mt-2.5 truncate text-xl font-semibold tracking-tight">
+              {snapshot?.topSources?.[0]?.source ?? "—"}
+            </p>
+          </div>
+        </section>
+
+        {/* Website Breakdown (shown when All Websites is selected) */}
+        {selectedSite === "all" && snapshot?.siteBreakdown && (
+          <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold">Websites Overview</h3>
+              <span className="text-xs text-text-muted">Click a site to filter</span>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {snapshot.siteBreakdown.map((site) => (
+                <button
+                  key={site.id}
+                  type="button"
+                  onClick={() => setSelectedSite(site.id)}
+                  className="rounded-xl border border-border-subtle bg-bg-primary/70 p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-text-primary">{site.name}</span>
+                    <span className="text-xs font-semibold text-status-live">
+                      {site.activeUsers} live
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {site.todayVisitors.toLocaleString()} visitors today
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Breakdowns: Top Pages, Countries, Sources & Devices */}
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {/* Top Active Pages */}
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold">Top Active Pages</h3>
+              <ArrowUpRight className="h-4 w-4 text-text-muted" />
+            </div>
+            <div className="mt-4 space-y-3">
+              {(snapshot?.topPages ?? []).map((item) => {
+                const pct = Math.round((item.activeUsers / maxPageUsers) * 100);
+                return (
+                  <div key={item.page} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="truncate pr-2">{item.page}</span>
+                      <span className="font-semibold text-brand-primary dark:text-brand-highlight">
+                        {item.activeUsers}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
+                      <div
+                        className="h-full rounded-full bg-brand-primary transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Active Countries */}
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="inline-flex items-center gap-2 text-base font-semibold">
+                <Globe className="h-4 w-4 text-status-live" />
+                Active Countries
+              </h3>
+            </div>
+            <div className="mt-4 space-y-3">
+              {(snapshot?.topCountries ?? []).map((c) => {
+                const pct = Math.round((c.activeUsers / maxCountryUsers) * 100);
+                return (
+                  <div key={c.country} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="truncate pr-2">{c.country}</span>
+                      <span className="font-semibold text-status-live">{c.activeUsers}</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
+                      <div
+                        className="h-full rounded-full bg-status-live transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Top Traffic Sources */}
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <h3 className="text-base font-semibold">Today&apos;s Traffic Sources</h3>
+            <div className="mt-4 space-y-2.5">
+              {(snapshot?.topSources ?? []).map((s) => (
+                <div
+                  key={s.source}
+                  className="flex items-center justify-between rounded-xl bg-bg-primary px-3.5 py-2.5 text-sm"
+                >
+                  <span className="truncate pr-2">{s.source}</span>
+                  <span className="font-semibold text-text-primary">{s.sessions}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Device Breakdown */}
+          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <h3 className="text-base font-semibold">Active Devices</h3>
+            <div className="mt-4 space-y-3">
+              {(snapshot?.devices ?? []).map((d) => {
+                const totalDevices = Math.max(
+                  (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
+                  1
+                );
+                const pct = Math.round((d.activeUsers / totalDevices) * 100);
+                return (
+                  <div key={d.device} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="capitalize">{d.device}</span>
+                      <span className="font-semibold text-brand-primary dark:text-brand-highlight">
+                        {d.activeUsers} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
+                      <div
+                        className="h-full rounded-full bg-brand-highlight transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
-    </div>
+
+      {/* Gemini Live Full-Screen Voice Chat Overlay */}
+      {voiceSessionActive && (
+        <div className="animate-fade-in fixed inset-0 z-50 flex flex-col justify-between bg-bg-primary/95 text-text-primary backdrop-blur-xl dark:bg-[#080910]/95 dark:text-white">
+          {/* Bottom Ambient Blue Glow */}
+          <div
+            className={`animate-gemini-glow pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-brand-primary/35 via-[#1d4ed8]/20 to-transparent blur-2xl transition-opacity duration-500 dark:from-[#1d4ed8]/65 dark:via-[#36348E]/40 ${isListening || isSpeaking ? "opacity-100" : "opacity-60"
+              }`}
+          />
+
+          {/* Top Live Header */}
+          <div className="relative z-10 flex items-center justify-center pt-6">
+            <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
+              <Sparkles className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${isListening ? "animate-pulse" : ""}`} />
+              {isListening ? "Live • Listening..." : isSpeaking ? "Live • Speaking..." : loading ? "Live • Thinking..." : "Live"}
+            </span>
+          </div>
+
+          {/* Center Current Request & Response */}
+          <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+            {chatHistory.length === 0 ? (
+              <p className="text-base text-text-muted">
+                Speak your analytics question...
+              </p>
+            ) : (
+              <div key={chatHistory[0].id} className="animate-fade-up space-y-5">
+                <p className="text-sm font-medium text-text-muted">
+                  “{chatHistory[0].query}”
+                </p>
+                <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
+                  {chatHistory[0].answer}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Controls: Hold/Pause & End */}
+          <div className="relative z-10 flex items-center justify-center gap-8 pb-10 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (isListening) {
+                  stopListening();
+                } else {
+                  startListening(true);
+                }
+              }}
+              className="flex flex-col items-center gap-2 cursor-pointer group"
+            >
+              <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
+                {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+              </span>
+              <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                stopListening();
+                setVoiceSessionActive(false);
+              }}
+              className="flex flex-col items-center gap-2 cursor-pointer group"
+            >
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
+                <X className="h-6 w-6" />
+              </span>
+              <span className="text-xs text-text-muted">End</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-Over Chat History Side Window */}
+      {historyOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <div
+            className="animate-fade-in fixed inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={() => setHistoryOpen(false)}
+          />
+          <aside className="glass-panel animate-slide-in-right relative z-50 flex h-full w-full max-w-md flex-col border-l border-border-subtle shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
+                <h2 className="text-base font-semibold">Chat History</h2>
+                <span className="rounded-full bg-bg-accent-soft/60 px-2 py-0.5 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
+                  {chatHistory.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {chatHistory.length > 0 && (
+                  <button
+                    onClick={clearChatHistory}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-text-muted hover:bg-red-500/10 hover:text-red-500 transition cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Clear
+                  </button>
+                )}
+                <button
+                  onClick={() => setHistoryOpen(false)}
+                  aria-label="Close chat history"
+                  className="rounded-lg p-1.5 text-text-muted hover:bg-bg-accent-soft hover:text-text-primary transition cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {chatHistory.length === 0 ? (
+                <p className="py-12 text-center text-sm text-text-muted">
+                  No chat history yet. Ask a question to get started.
+                </p>
+              ) : (
+                chatHistory.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setLastQuery(item.query);
+                      setAssistantAnswer(item.answer);
+                      setHistoryOpen(false);
+                    }}
+                    className="w-full rounded-2xl border border-border-subtle bg-bg-primary p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
+                      <span className="truncate">You: {item.query}</span>
+                      <span className="shrink-0 font-normal text-text-muted">{item.timestamp}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-text-primary">
+                      {item.answer}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+    </AuroraBackground>
   );
 }

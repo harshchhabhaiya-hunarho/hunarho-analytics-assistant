@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from "next/server";
+import { fetchAnalyticsSnapshot } from "@/lib/ga4";
+import { askGeminiAnalytics } from "@/lib/gemini";
+import { askGroqAnalytics } from "@/lib/groq";
+import { resolveVoiceIntent } from "@/lib/intents";
+import { saveSnapshotIfDue, createChatRecord } from "@/lib/mongodb";
+import { getConfiguredSites } from "@/lib/sites";
+
+export async function GET(req: NextRequest) {
+  try {
+    const siteId = req.nextUrl.searchParams.get("site") ?? undefined;
+    const snapshot = await fetchAnalyticsSnapshot(siteId);
+    const sites = getConfiguredSites().map(({ id, name, url, propertyId }) => ({
+      id,
+      name,
+      url,
+      configured: Boolean(propertyId),
+    }));
+    void saveSnapshotIfDue(snapshot);
+    return NextResponse.json({ ...snapshot, sites });
+  } catch (error) {
+    console.error("GA4 GET error:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch analytics data" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as { query?: string; site?: string };
+    const query = body.query?.trim() || "How many people are active right now?";
+
+    const snapshot = await fetchAnalyticsSnapshot(body.site);
+
+    const groqAnswer = await askGroqAnalytics(query, snapshot);
+    if (groqAnswer) {
+      void createChatRecord({ query, answer: groqAnswer, intent: "groq_ai", mode: "groq" });
+      return NextResponse.json({
+        query,
+        intent: "groq_ai",
+        mode: "groq",
+        answer: groqAnswer,
+        snapshot,
+      });
+    }
+
+    const geminiAnswer = await askGeminiAnalytics(query, snapshot);
+    if (geminiAnswer) {
+      void createChatRecord({ query, answer: geminiAnswer, intent: "gemini_ai", mode: "gemini" });
+      return NextResponse.json({
+        query,
+        intent: "gemini_ai",
+        mode: "gemini",
+        answer: geminiAnswer,
+        snapshot,
+      });
+    }
+
+    const { intent, answer } = resolveVoiceIntent(query, snapshot);
+    void createChatRecord({ query, answer, intent, mode: "rules" });
+
+    return NextResponse.json({
+      query,
+      intent,
+      mode: "rules",
+      answer,
+      snapshot,
+    });
+  } catch (error) {
+    console.error("GA4 POST error:", error);
+    return NextResponse.json(
+      { error: "Failed to process voice analytics query" },
+      { status: 500 }
+    );
+  }
+}

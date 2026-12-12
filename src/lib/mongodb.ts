@@ -1,0 +1,167 @@
+import { MongoClient, ObjectId, type Collection, type Db } from "mongodb";
+import type { AnalyticsSnapshot } from "./ga4";
+
+const THIRTY_MINUTES_MS = 30 * 60 * 1000;
+
+export interface AnalyticsSnapshotDoc extends AnalyticsSnapshot {
+  _id?: ObjectId;
+  recordedAt: Date;
+}
+
+export interface ChatDoc {
+  _id?: ObjectId;
+  query: string;
+  answer: string;
+  intent: string;
+  mode: "groq" | "gemini" | "rules";
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+declare global {
+  var _mongoClientPromise: Promise<MongoClient> | undefined;
+  var _mongoIndexesReady: boolean | undefined;
+}
+
+function getMongoClient(): Promise<MongoClient> | null {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (!uri) return null;
+
+  if (!global._mongoClientPromise) {
+    const client = new MongoClient(uri);
+    global._mongoClientPromise = client.connect();
+  }
+  return global._mongoClientPromise;
+}
+
+async function getDb(): Promise<Db | null> {
+  const clientPromise = getMongoClient();
+  if (!clientPromise) return null;
+  const client = await clientPromise;
+  const db = client.db("hunarho_analytics");
+
+  if (!global._mongoIndexesReady) {
+    await Promise.all([
+      db.collection("analytics_snapshots").createIndex({ recordedAt: -1 }),
+      db.collection("chats").createIndex({ createdAt: -1 }),
+    ]);
+    global._mongoIndexesReady = true;
+  }
+
+  return db;
+}
+
+async function getSnapshotsCollection(): Promise<Collection<AnalyticsSnapshotDoc> | null> {
+  const db = await getDb();
+  return db ? db.collection<AnalyticsSnapshotDoc>("analytics_snapshots") : null;
+}
+
+async function getChatsCollection(): Promise<Collection<ChatDoc> | null> {
+  const db = await getDb();
+  return db ? db.collection<ChatDoc>("chats") : null;
+}
+
+// ==========================================
+// Analytics Snapshots CRUD
+// ==========================================
+
+export async function saveSnapshotIfDue(snapshot: AnalyticsSnapshot): Promise<void> {
+  try {
+    const col = await getSnapshotsCollection();
+    if (!col) return;
+
+    const latest = await col.findOne(
+      {},
+      { sort: { recordedAt: -1 }, projection: { recordedAt: 1 } }
+    );
+
+    const now = Date.now();
+    const lastTime = latest?.recordedAt ? new Date(latest.recordedAt).getTime() : 0;
+
+    if (!latest || now - lastTime >= THIRTY_MINUTES_MS) {
+      await col.insertOne({ ...snapshot, recordedAt: new Date(now) });
+    }
+  } catch (err) {
+    console.error("MongoDB saveSnapshotIfDue error:", err);
+  }
+}
+
+export async function createSnapshotRecord(
+  snapshot: AnalyticsSnapshot
+): Promise<AnalyticsSnapshotDoc | null> {
+  const col = await getSnapshotsCollection();
+  if (!col) return null;
+  const doc: AnalyticsSnapshotDoc = { ...snapshot, recordedAt: new Date() };
+  const res = await col.insertOne(doc);
+  return { ...doc, _id: res.insertedId };
+}
+
+export async function listSnapshotRecords(limit = 48): Promise<AnalyticsSnapshotDoc[]> {
+  const col = await getSnapshotsCollection();
+  if (!col) return [];
+  return col.find({}).sort({ recordedAt: -1 }).limit(limit).toArray();
+}
+
+export async function deleteSnapshotRecord(id: string): Promise<boolean> {
+  const col = await getSnapshotsCollection();
+  if (!col || !ObjectId.isValid(id)) return false;
+  const res = await col.deleteOne({ _id: new ObjectId(id) });
+  return res.deletedCount > 0;
+}
+
+// ==========================================
+// Chats CRUD
+// ==========================================
+
+export async function createChatRecord(
+  input: Omit<ChatDoc, "_id" | "createdAt" | "updatedAt">
+): Promise<ChatDoc | null> {
+  try {
+    const col = await getChatsCollection();
+    if (!col) return null;
+    const doc: ChatDoc = { ...input, createdAt: new Date() };
+    const res = await col.insertOne(doc);
+    return { ...doc, _id: res.insertedId };
+  } catch (err) {
+    console.error("MongoDB createChatRecord error:", err);
+    return null;
+  }
+}
+
+export async function listChatRecords(limit = 50): Promise<ChatDoc[]> {
+  try {
+    const col = await getChatsCollection();
+    if (!col) return [];
+    return col.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
+  } catch (err) {
+    console.error("MongoDB listChatRecords error:", err);
+    return [];
+  }
+}
+
+export async function updateChatRecord(
+  id: string,
+  updates: Partial<Pick<ChatDoc, "query" | "answer">>
+): Promise<boolean> {
+  const col = await getChatsCollection();
+  if (!col || !ObjectId.isValid(id)) return false;
+  const res = await col.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { ...updates, updatedAt: new Date() } }
+  );
+  return res.modifiedCount > 0;
+}
+
+export async function deleteChatRecord(id: string): Promise<boolean> {
+  const col = await getChatsCollection();
+  if (!col || !ObjectId.isValid(id)) return false;
+  const res = await col.deleteOne({ _id: new ObjectId(id) });
+  return res.deletedCount > 0;
+}
+
+export async function clearAllChatRecords(): Promise<number> {
+  const col = await getChatsCollection();
+  if (!col) return 0;
+  const res = await col.deleteMany({});
+  return res.deletedCount;
+}
