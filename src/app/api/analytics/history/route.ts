@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchAnalyticsSnapshot } from "@/lib/ga4";
 import {
   createSnapshotRecord,
+  deleteDemoSnapshotRecords,
   deleteSnapshotRecord,
   listSnapshotRecords,
 } from "@/lib/mongodb";
@@ -30,9 +31,15 @@ export async function POST() {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const demo = req.nextUrl.searchParams.get("demo");
+    if (demo === "true") {
+      const deletedCount = await deleteDemoSnapshotRecords();
+      return NextResponse.json({ deletedCount });
+    }
+
     const id = req.nextUrl.searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ error: "id is required" }, { status: 400 });
+      return NextResponse.json({ error: "id or demo=true is required" }, { status: 400 });
     }
     const deleted = await deleteSnapshotRecord(id);
     return NextResponse.json({ deleted });

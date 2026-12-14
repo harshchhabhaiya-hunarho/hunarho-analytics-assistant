@@ -34,7 +34,39 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
     }
   }
 
-  // 2. Countries / locations
+  // 2. Cities
+  if (q.includes("city") || q.includes("cities")) {
+    const cities = data.topCities ?? [];
+    if (cities.length === 0) {
+      return { intent: "cities", answer: "No city data is available for this period." };
+    }
+    const summary = cities
+      .slice(0, 3)
+      .map((c) => `${c.city} with ${c.activeUsers}`)
+      .join(", ");
+    return {
+      intent: "cities",
+      answer: `Top cities are ${summary}.`,
+    };
+  }
+
+  // 3. Primary Channels
+  if (q.includes("channel") || q.includes("channels")) {
+    const channels = data.topChannels ?? [];
+    if (channels.length === 0) {
+      return { intent: "channels", answer: "No channel data is available for this period." };
+    }
+    const summary = channels
+      .slice(0, 3)
+      .map((ch) => `${ch.channel} with ${ch.sessions} sessions`)
+      .join(", ");
+    return {
+      intent: "channels",
+      answer: `Top primary channels are ${summary}.`,
+    };
+  }
+
+  // 4. Countries / locations
   if (q.includes("country") || q.includes("countries") || q.includes("where") || q.includes("location")) {
     if (data.topCountries.length === 0) {
       return { intent: "countries", answer: "No country data is available right now." };

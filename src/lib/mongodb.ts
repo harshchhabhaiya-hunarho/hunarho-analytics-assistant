@@ -165,3 +165,16 @@ export async function clearAllChatRecords(): Promise<number> {
   const res = await col.deleteMany({});
   return res.deletedCount;
 }
+
+export async function deleteDemoSnapshotRecords(): Promise<number> {
+  const col = await getSnapshotsCollection();
+  if (!col) return 0;
+  const res = await col.deleteMany({
+    $or: [
+      { isDemo: true },
+      { activeUsers: 27, todayVisitors: 486, todayPageViews: 1342 },
+      { activeUsers: 189, todayVisitors: 3402, todayPageViews: 9394 },
+    ],
+  });
+  return res.deletedCount;
+}

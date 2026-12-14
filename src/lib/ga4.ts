@@ -1,4 +1,5 @@
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { OAuth2Client } from "google-auth-library";
 import { getConfiguredSites, getSiteById } from "./sites";
 
 export interface PageMetric {
@@ -21,6 +22,22 @@ export interface DeviceMetric {
   activeUsers: number;
 }
 
+export interface CityMetric {
+  city: string;
+  activeUsers: number;
+}
+
+export interface ChannelMetric {
+  channel: string;
+  sessions: number;
+}
+
+export interface DailyTrendPoint {
+  date: string;
+  visitors: number;
+  pageViews: number;
+}
+
 export interface SiteSummary {
   id: string;
   name: string;
@@ -39,111 +56,123 @@ export interface AnalyticsSnapshot {
   topCountries: CountryMetric[];
   topSources: SourceMetric[];
   devices: DeviceMetric[];
+  topCities?: CityMetric[];
+  topChannels?: ChannelMetric[];
+  dailyTrend?: DailyTrendPoint[];
   siteBreakdown?: SiteSummary[];
   updatedAt: string;
 }
 
 function getClient(propertyId?: string): { client: BetaAnalyticsDataClient; propertyId: string } | null {
   const resolvedPropertyId = propertyId?.trim();
-  const clientEmail = process.env.GOOGLE_CLIENT_EMAIL?.trim();
-  const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
+  if (!resolvedPropertyId) return null;
 
-  if (!resolvedPropertyId || !clientEmail || !privateKey) {
+  const oauthClientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim();
+  const oauthClientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim();
+  const oauthRefreshToken = process.env.GOOGLE_OAUTH_REFRESH_TOKEN?.trim();
+
+  if (!oauthClientId || !oauthClientSecret || !oauthRefreshToken) {
     return null;
   }
 
-  const client = new BetaAnalyticsDataClient({
-    credentials: {
-      client_email: clientEmail,
-      private_key: privateKey,
-    },
-  });
-
-  return { client, propertyId: resolvedPropertyId };
+  const authClient = new OAuth2Client(oauthClientId, oauthClientSecret);
+  authClient.setCredentials({ refresh_token: oauthRefreshToken });
+  return {
+    client: new BetaAnalyticsDataClient({ authClient }),
+    propertyId: resolvedPropertyId,
+  };
 }
 
-const DEMO_SNAPSHOT: Omit<AnalyticsSnapshot, "siteId" | "siteName"> = {
-  isDemo: true,
-  activeUsers: 27,
-  todayVisitors: 486,
-  todayPageViews: 1342,
-  topPages: [
-    { page: "Homepage", activeUsers: 12 },
-    { page: "AVGC Lab", activeUsers: 8 },
-    { page: "Courses", activeUsers: 5 },
-    { page: "Contact Us", activeUsers: 2 },
-  ],
-  topCountries: [
-    { country: "India", activeUsers: 19 },
-    { country: "United States", activeUsers: 4 },
-    { country: "United Arab Emirates", activeUsers: 2 },
-    { country: "United Kingdom", activeUsers: 2 },
-  ],
-  topSources: [
-    { source: "google / organic", sessions: 218 },
-    { source: "(direct) / (none)", sessions: 142 },
-    { source: "instagram / social", sessions: 74 },
-    { source: "youtube / referral", sessions: 52 },
-  ],
-  devices: [
-    { device: "mobile", activeUsers: 17 },
-    { device: "desktop", activeUsers: 9 },
-    { device: "tablet", activeUsers: 1 },
-  ],
+const EMPTY_SNAPSHOT: Omit<AnalyticsSnapshot, "siteId" | "siteName"> = {
+  isDemo: false,
+  activeUsers: 0,
+  todayVisitors: 0,
+  todayPageViews: 0,
+  topPages: [],
+  topCountries: [],
+  topSources: [],
+  devices: [],
   updatedAt: new Date().toISOString(),
 };
 
-export async function fetchAnalyticsSnapshot(siteId?: string): Promise<AnalyticsSnapshot> {
+export async function fetchAnalyticsSnapshot(
+  siteId?: string,
+  dateRange: { startDate: string; endDate: string } = { startDate: "today", endDate: "today" }
+): Promise<AnalyticsSnapshot> {
   if (siteId === "all") {
-    return fetchAllWebsitesSnapshot();
+    return fetchAllWebsitesSnapshot(dateRange);
   }
   const site = getSiteById(siteId);
-  const ga = getClient(site.propertyId);
-  if (!ga) {
+  const ga = site ? getClient(site.propertyId) : null;
+  if (!ga || !site) {
     return {
-      ...DEMO_SNAPSHOT,
-      siteId: site.id,
-      siteName: site.name,
+      ...EMPTY_SNAPSHOT,
+      siteId: site?.id ?? "none",
+      siteName: site?.name ?? "No Website Configured",
       updatedAt: new Date().toISOString(),
     };
   }
 
   const property = `properties/${ga.propertyId}`;
 
-  const [realtimeOverview, realtimePages, realtimeCountries, realtimeDevices, todayReport, sourcesReport] =
+  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport] =
     await Promise.all([
       ga.client.runRealtimeReport({
         property,
         metrics: [{ name: "activeUsers" }],
       }),
-      ga.client.runRealtimeReport({
+      ga.client.runReport({
         property,
-        dimensions: [{ name: "unifiedScreenName" }],
-        metrics: [{ name: "activeUsers" }],
+        dateRanges: [dateRange],
+        dimensions: [{ name: "pageTitle" }],
+        metrics: [{ name: "screenPageViews" }],
         limit: 8,
       }),
-      ga.client.runRealtimeReport({
+      ga.client.runReport({
         property,
+        dateRanges: [dateRange],
         dimensions: [{ name: "country" }],
         metrics: [{ name: "activeUsers" }],
         limit: 5,
       }),
-      ga.client.runRealtimeReport({
+      ga.client.runReport({
         property,
+        dateRanges: [dateRange],
         dimensions: [{ name: "deviceCategory" }],
         metrics: [{ name: "activeUsers" }],
       }),
       ga.client.runReport({
         property,
-        dateRanges: [{ startDate: "today", endDate: "today" }],
+        dateRanges: [dateRange],
         metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
       }),
       ga.client.runReport({
         property,
-        dateRanges: [{ startDate: "today", endDate: "today" }],
+        dateRanges: [dateRange],
         dimensions: [{ name: "sessionSourceMedium" }],
         metrics: [{ name: "sessions" }],
         limit: 5,
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "city" }],
+        metrics: [{ name: "activeUsers" }],
+        limit: 6,
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "sessionDefaultChannelGroup" }],
+        metrics: [{ name: "sessions" }],
+        limit: 5,
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "date" }],
+        metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
+        orderBys: [{ dimension: { dimensionName: "date" } }],
       }),
     ]);
 
@@ -151,17 +180,17 @@ export async function fetchAnalyticsSnapshot(siteId?: string): Promise<Analytics
   const todayVisitors = Number(todayReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const todayPageViews = Number(todayReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
 
-  const topPages: PageMetric[] = (realtimePages[0]?.rows ?? []).map((row) => ({
+  const topPages: PageMetric[] = (pagesReport[0]?.rows ?? []).map((row) => ({
     page: row.dimensionValues?.[0]?.value || "Unknown Page",
     activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
   }));
 
-  const topCountries: CountryMetric[] = (realtimeCountries[0]?.rows ?? []).map((row) => ({
+  const topCountries: CountryMetric[] = (countriesReport[0]?.rows ?? []).map((row) => ({
     country: row.dimensionValues?.[0]?.value || "Unknown",
     activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
   }));
 
-  const devices: DeviceMetric[] = (realtimeDevices[0]?.rows ?? []).map((row) => ({
+  const devices: DeviceMetric[] = (devicesReport[0]?.rows ?? []).map((row) => ({
     device: row.dimensionValues?.[0]?.value || "unknown",
     activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
   }));
@@ -169,6 +198,22 @@ export async function fetchAnalyticsSnapshot(siteId?: string): Promise<Analytics
   const topSources: SourceMetric[] = (sourcesReport[0]?.rows ?? []).map((row) => ({
     source: row.dimensionValues?.[0]?.value || "(direct)",
     sessions: Number(row.metricValues?.[0]?.value ?? 0),
+  }));
+
+  const topCities: CityMetric[] = (citiesReport[0]?.rows ?? []).map((row) => ({
+    city: row.dimensionValues?.[0]?.value || "(not set)",
+    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
+  }));
+
+  const topChannels: ChannelMetric[] = (channelsReport[0]?.rows ?? []).map((row) => ({
+    channel: row.dimensionValues?.[0]?.value || "Unassigned",
+    sessions: Number(row.metricValues?.[0]?.value ?? 0),
+  }));
+
+  const dailyTrend: DailyTrendPoint[] = (dailyTrendReport[0]?.rows ?? []).map((row) => ({
+    date: row.dimensionValues?.[0]?.value || "",
+    visitors: Number(row.metricValues?.[0]?.value ?? 0),
+    pageViews: Number(row.metricValues?.[1]?.value ?? 0),
   }));
 
   return {
@@ -182,13 +227,18 @@ export async function fetchAnalyticsSnapshot(siteId?: string): Promise<Analytics
     topCountries,
     topSources,
     devices,
+    topCities,
+    topChannels,
+    dailyTrend,
     updatedAt: new Date().toISOString(),
   };
 }
 
-async function fetchAllWebsitesSnapshot(): Promise<AnalyticsSnapshot> {
+async function fetchAllWebsitesSnapshot(
+  dateRange: { startDate: string; endDate: string } = { startDate: "today", endDate: "today" }
+): Promise<AnalyticsSnapshot> {
   const sites = getConfiguredSites();
-  const snapshots = await Promise.all(sites.map((s) => fetchAnalyticsSnapshot(s.id)));
+  const snapshots = await Promise.all(sites.map((s) => fetchAnalyticsSnapshot(s.id, dateRange)));
 
   const pageMap = new Map<string, number>();
   const countryMap = new Map<string, number>();

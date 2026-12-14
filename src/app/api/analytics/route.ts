@@ -5,11 +5,17 @@ import { askGroqAnalytics } from "@/lib/groq";
 import { resolveVoiceIntent } from "@/lib/intents";
 import { saveSnapshotIfDue, createChatRecord } from "@/lib/mongodb";
 import { getConfiguredSites } from "@/lib/sites";
+import { resolveDateRange } from "@/lib/dateRange";
 
 export async function GET(req: NextRequest) {
   try {
     const siteId = req.nextUrl.searchParams.get("site") ?? undefined;
-    const snapshot = await fetchAnalyticsSnapshot(siteId);
+    const preset = req.nextUrl.searchParams.get("preset");
+    const startDate = req.nextUrl.searchParams.get("startDate");
+    const endDate = req.nextUrl.searchParams.get("endDate");
+    const dateRange = resolveDateRange(preset, startDate, endDate);
+
+    const snapshot = await fetchAnalyticsSnapshot(siteId, dateRange);
     const sites = getConfiguredSites().map(({ id, name, url, propertyId }) => ({
       id,
       name,
@@ -32,12 +38,16 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       query?: string;
       site?: string;
+      preset?: string;
+      startDate?: string;
+      endDate?: string;
       history?: Array<{ query: string; answer: string }>;
     };
     const query = body.query?.trim() || "How many people are active right now?";
     const history = Array.isArray(body.history) ? body.history : [];
+    const dateRange = resolveDateRange(body.preset, body.startDate, body.endDate);
 
-    const snapshot = await fetchAnalyticsSnapshot(body.site);
+    const snapshot = await fetchAnalyticsSnapshot(body.site, dateRange);
 
     const groqAnswer = await askGroqAnalytics(query, snapshot, history);
     if (groqAnswer) {

@@ -61,6 +61,11 @@ export default function DetailedAnalyticsPage() {
     await loadData();
   };
 
+  const clearDemoRecords = async () => {
+    await fetch("/api/analytics/history?demo=true", { method: "DELETE" });
+    await loadData();
+  };
+
   const maxPages = Math.max(...(snapshot?.topPages.map((x) => x.activeUsers) ?? [1]), 1);
   const maxCountries = Math.max(...(snapshot?.topCountries.map((x) => x.activeUsers) ?? [1]), 1);
   const maxSources = Math.max(...(snapshot?.topSources.map((x) => x.sessions) ?? [1]), 1);
@@ -332,14 +337,23 @@ export default function DetailedAnalyticsPage() {
               <Database className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
               <h2 className="text-base font-semibold">30-Minute Snapshot History</h2>
             </div>
-            <button
-              onClick={recordNow}
-              disabled={recording}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 transition cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {recording ? "Recording..." : "Record Snapshot Now"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={clearDemoRecords}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-2 text-xs font-semibold text-text-muted hover:border-red-500 hover:text-red-500 transition cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear Demo
+              </button>
+              <button
+                onClick={recordNow}
+                disabled={recording}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 transition cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {recording ? "Recording..." : "Record Snapshot Now"}
+              </button>
+            </div>
           </div>
 
           <div className="mt-4 overflow-x-auto">

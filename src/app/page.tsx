@@ -26,8 +26,12 @@ import {
   X,
 } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
+import { DATE_PRESETS, type DatePreset } from "@/lib/dateRange";
 import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 import { AuroraBackground } from "@/components/ui/aurora-background";
+import { WorldHeatMap } from "../components/WorldHeatmap";
+import { DateRangePicker } from "../components/DateRangePicker";
+import { AnalyticsTrendChart } from "../components/AnalyticsTrendChart";
 
 interface ChatEntry {
   id: string;
@@ -45,44 +49,30 @@ interface SiteOption {
 
 const CHAT_STORAGE_KEY = "hunarho-chat-history";
 
-const DEMO_CHAT_HISTORY: ChatEntry[] = [
-  {
-    id: "demo-1",
-    query: "How many people are active right now?",
-    answer:
-      "There are 27 active users on your website right now: 12 on Homepage, 8 on AVGC Lab, 5 on Courses.",
-    timestamp: "02:55 PM",
-  },
-  {
-    id: "demo-2",
-    query: "Are people on the AVGC Lab page?",
-    answer: "There are currently 8 active visitors on the AVGC Lab page.",
-    timestamp: "02:52 PM",
-  },
-  {
-    id: "demo-3",
-    query: "Which countries are visitors coming from?",
-    answer: "Active visitors are coming from India with 19, United States with 4, United Arab Emirates with 2.",
-    timestamp: "02:48 PM",
-  },
-];
-
-function Sparkline({ values, height = 34 }: { values: number[]; height?: number }) {
-  if (values.length < 2) return null;
-  const current = values[values.length - 1];
-  const past = values[values.length - 2];
+function Sparkline({
+  values,
+  fallback = 0,
+  height = 34,
+}: {
+  values: number[];
+  fallback?: number;
+  height?: number;
+}) {
+  const series = values.length >= 2 ? values : [fallback, fallback];
+  const current = series[series.length - 1];
+  const past = series[series.length - 2];
   const isUp = current >= past;
   const strokeColor = isUp ? "#38a176" : "#ef4444";
   const pct = past > 0 ? Math.round(((current - past) / past) * 100) : 0;
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = Math.min(...series);
+  const max = Math.max(...series);
   const range = max - min || 1;
   const width = 120;
 
-  const points = values
+  const points = series
     .map((v, i) => {
-      const x = (i / (values.length - 1)) * width;
+      const x = (i / (series.length - 1)) * width;
       const y = height - ((v - min) / range) * (height - 6) - 3;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
@@ -123,6 +113,9 @@ export default function Home() {
   const [darkMode, setDarkMode] = useState(false);
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [selectedSite, setSelectedSite] = useState("hunarho");
+  const [datePreset, setDatePreset] = useState<DatePreset>("today");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
   const [historySeries, setHistorySeries] = useState<{
     activeUsers: number[];
@@ -130,10 +123,10 @@ export default function Home() {
     todayPageViews: number[];
     pagesPerVisitor: number[];
   }>({
-    activeUsers: [19, 22, 20, 25, 24, 27],
-    todayVisitors: [390, 412, 430, 445, 468, 486],
-    todayPageViews: [1080, 1140, 1210, 1250, 1310, 1342],
-    pagesPerVisitor: [2.7, 2.8, 2.8, 2.8, 2.8, 2.8],
+    activeUsers: [],
+    todayVisitors: [],
+    todayPageViews: [],
+    pagesPerVisitor: [],
   });
   const [queryText, setQueryText] = useState("");
   const [lastQuery, setLastQuery] = useState("");
@@ -147,6 +140,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
+  const filtersLoadedRef = useRef(false);
   const marqueeRef = useRef<HTMLDivElement | null>(null);
   const isDraggingMarqueeRef = useRef(false);
   const marqueeStartXRef = useRef(0);
@@ -162,6 +156,26 @@ export default function Home() {
     document.documentElement.classList.toggle("dark", prefersDark);
 
     try {
+      const savedFilters = localStorage.getItem("hunarho-filters");
+      if (savedFilters) {
+        const f = JSON.parse(savedFilters) as {
+          selectedSite?: string;
+          datePreset?: DatePreset;
+          customStart?: string;
+          customEnd?: string;
+        };
+        if (f.selectedSite) setSelectedSite(f.selectedSite);
+        if (f.datePreset) setDatePreset(f.datePreset);
+        if (f.customStart) setCustomStart(f.customStart);
+        if (f.customEnd) setCustomEnd(f.customEnd);
+      }
+    } catch {
+      // Ignore malformed filter data
+    } finally {
+      filtersLoadedRef.current = true;
+    }
+
+    try {
       const savedChat = localStorage.getItem(CHAT_STORAGE_KEY);
       if (savedChat) {
         const parsed = JSON.parse(savedChat) as ChatEntry[];
@@ -172,13 +186,22 @@ export default function Home() {
           return;
         }
       }
-      setChatHistory(DEMO_CHAT_HISTORY);
-      setLastQuery(DEMO_CHAT_HISTORY[0].query);
-      setAssistantAnswer(DEMO_CHAT_HISTORY[0].answer);
     } catch {
-      setChatHistory(DEMO_CHAT_HISTORY);
+      // Ignore malformed localStorage data
     }
   }, []);
+
+  useEffect(() => {
+    if (!filtersLoadedRef.current) return;
+    try {
+      localStorage.setItem(
+        "hunarho-filters",
+        JSON.stringify({ selectedSite, datePreset, customStart, customEnd })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [selectedSite, datePreset, customStart, customEnd]);
 
   useEffect(() => {
     const val = voiceSessionActive || historyOpen ? "hidden" : "";
@@ -199,7 +222,12 @@ export default function Home() {
 
   const fetchSnapshot = useCallback(async (siteId = selectedSite) => {
     try {
-      const res = await fetch(`/api/analytics?site=${encodeURIComponent(siteId)}`);
+      const params = new URLSearchParams({ site: siteId, preset: datePreset });
+      if (datePreset === "custom" && customStart && customEnd) {
+        params.set("startDate", customStart);
+        params.set("endDate", customEnd);
+      }
+      const res = await fetch(`/api/analytics?${params.toString()}`);
       if (res.ok) {
         const data = (await res.json()) as AnalyticsSnapshot & { sites?: SiteOption[] };
         if (data.sites) setSites(data.sites);
@@ -208,7 +236,7 @@ export default function Home() {
     } catch (err) {
       console.error("Failed to load snapshot:", err);
     }
-  }, [selectedSite]);
+  }, [selectedSite, datePreset, customStart, customEnd]);
 
   useEffect(() => {
     fetchSnapshot(selectedSite);
@@ -245,6 +273,9 @@ export default function Home() {
           body: JSON.stringify({
             query: trimmed,
             site: selectedSite,
+            preset: datePreset,
+            startDate: customStart || undefined,
+            endDate: customEnd || undefined,
             history: chatHistory.slice(0, 3).map(({ query, answer }) => ({ query, answer })),
           }),
         });
@@ -257,7 +288,12 @@ export default function Home() {
             id: `${Date.now()}`,
             query: trimmed,
             answer: data.answer,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            timestamp: new Date().toLocaleString([], {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
           };
           setChatHistory((prev) => {
             const updated = [entry, ...prev].slice(0, 50);
@@ -299,9 +335,14 @@ export default function Home() {
     askAssistant(queryText, true);
   };
 
-  const clearChatHistory = () => {
+  const clearChatHistory = async () => {
     setChatHistory([]);
     localStorage.removeItem(CHAT_STORAGE_KEY);
+    try {
+      await fetch("/api/chats?all=true", { method: "DELETE" });
+    } catch {
+      // Ignore network errors
+    }
   };
 
   const maxPageUsers = Math.max(...(snapshot?.topPages.map((p) => p.activeUsers) ?? [1]), 1);
@@ -599,6 +640,16 @@ export default function Home() {
           </div>
         )}
 
+        {/* Date Range Filter */}
+        <DateRangePicker
+          value={datePreset}
+          onChange={setDatePreset}
+          customStart={customStart}
+          customEnd={customEnd}
+          onCustomStartChange={setCustomStart}
+          onCustomEndChange={setCustomEnd}
+        />
+
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
@@ -629,27 +680,45 @@ export default function Home() {
           </div>
 
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Today&apos;s Visitors
+            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              {datePreset === "today"
+                ? "Today's Visitors"
+                : `Visitors (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
             </span>
             <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
               {snapshot?.todayVisitors !== undefined ? snapshot.todayVisitors.toLocaleString() : "—"}
             </p>
-            <Sparkline values={historySeries.todayVisitors} />
+            <Sparkline
+              values={
+                snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
+                  ? snapshot.dailyTrend.map((d) => d.visitors)
+                  : historySeries.todayVisitors
+              }
+              fallback={snapshot?.todayVisitors ?? 0}
+            />
           </div>
 
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Today&apos;s Pageviews
+            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              {datePreset === "today"
+                ? "Today's Pageviews"
+                : `Pageviews (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
             </span>
             <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
               {snapshot?.todayPageViews !== undefined ? snapshot.todayPageViews.toLocaleString() : "—"}
             </p>
-            <Sparkline values={historySeries.todayPageViews} />
+            <Sparkline
+              values={
+                snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
+                  ? snapshot.dailyTrend.map((d) => d.pageViews)
+                  : historySeries.todayPageViews
+              }
+              fallback={snapshot?.todayPageViews ?? 0}
+            />
           </div>
 
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Pages / Visitor
             </span>
             <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
@@ -657,7 +726,15 @@ export default function Home() {
                 ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
                 : "—"}
             </p>
-            <Sparkline values={historySeries.pagesPerVisitor} />
+            <Sparkline
+              values={
+                snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
+                  ? snapshot.dailyTrend.map((d) =>
+                      d.visitors > 0 ? Number((d.pageViews / d.visitors).toFixed(1)) : 0
+                    )
+                  : historySeries.pagesPerVisitor
+              }
+            />
           </div>
 
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
@@ -677,7 +754,9 @@ export default function Home() {
           <div className="glass-panel col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                Top Traffic Source Today
+                {datePreset === "today"
+                  ? "Top Traffic Source Today"
+                  : `Top Source (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
               </span>
               <span className="text-[11px] font-semibold text-brand-primary dark:text-brand-highlight">
                 {snapshot?.topSources?.[0] ? `${snapshot.topSources[0].sessions} sessions` : ""}
@@ -688,6 +767,14 @@ export default function Home() {
             </p>
           </div>
         </section>
+
+        {/* GA4-Style Interactive Trend Chart Card */}
+        <AnalyticsTrendChart
+          data={snapshot?.dailyTrend ?? []}
+          totalVisitors={snapshot?.todayVisitors ?? 0}
+          totalPageViews={snapshot?.todayPageViews ?? 0}
+          rangeLabel={DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Today"}
+        />
 
         {/* Website Breakdown (shown when All Websites is selected) */}
         {selectedSite === "all" && snapshot?.siteBreakdown && (
@@ -719,109 +806,231 @@ export default function Home() {
           </section>
         )}
 
-        {/* Breakdowns: Top Pages, Countries, Sources & Devices */}
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {/* Top Active Pages */}
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Top Active Pages</h3>
-              <ArrowUpRight className="h-4 w-4 text-text-muted" />
-            </div>
-            <div className="mt-4 space-y-3">
-              {(snapshot?.topPages ?? []).map((item) => {
-                const pct = Math.round((item.activeUsers / maxPageUsers) * 100);
-                return (
-                  <div key={item.page} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="truncate pr-2">{item.page}</span>
-                      <span className="font-semibold text-brand-primary dark:text-brand-highlight">
-                        {item.activeUsers}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
-                      <div
-                        className="h-full rounded-full bg-brand-primary transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Active Countries */}
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="inline-flex items-center gap-2 text-base font-semibold">
-                <Globe className="h-4 w-4 text-status-live" />
-                Active Countries
-              </h3>
-            </div>
-            <div className="mt-4 space-y-3">
-              {(snapshot?.topCountries ?? []).map((c) => {
-                const pct = Math.round((c.activeUsers / maxCountryUsers) * 100);
-                return (
-                  <div key={c.country} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="truncate pr-2">{c.country}</span>
-                      <span className="font-semibold text-status-live">{c.activeUsers}</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
-                      <div
-                        className="h-full rounded-full bg-status-live transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Top Traffic Sources */}
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <h3 className="text-base font-semibold">Today&apos;s Traffic Sources</h3>
-            <div className="mt-4 space-y-2.5">
-              {(snapshot?.topSources ?? []).map((s) => (
-                <div
-                  key={s.source}
-                  className="flex items-center justify-between rounded-xl bg-bg-primary px-3.5 py-2.5 text-sm"
-                >
-                  <span className="truncate pr-2">{s.source}</span>
-                  <span className="font-semibold text-text-primary">{s.sessions}</span>
+        {/* GA4-Style Report Cards (in Hunarho Glass Style) */}
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* Active Users by Country (with World Heat Map) */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5 md:col-span-2 lg:col-span-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <Globe className="h-4 w-4 text-status-live" />
+                  Active users by Country
+                </h3>
+                <span className="h-2 w-2 rounded-full bg-status-live" />
+              </div>
+              <div className="mt-4 grid grid-cols-1 items-center gap-5 sm:grid-cols-5">
+                <div className="sm:col-span-3">
+                  <WorldHeatMap countries={snapshot?.topCountries ?? []} />
                 </div>
-              ))}
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                    <span>Country</span>
+                    <span>Active Users</span>
+                  </div>
+                  <div className="mt-3 space-y-3">
+                    {(snapshot?.topCountries ?? []).map((c, idx) => {
+                      const pct = Math.round((c.activeUsers / maxCountryUsers) * 100);
+                      return (
+                        <div key={`${c.country}-${idx}`} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="truncate pr-2">{c.country}</span>
+                            <span className="font-semibold tabular-nums text-status-live">
+                              {c.activeUsers}
+                            </span>
+                          </div>
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                            <div
+                              className="h-full rounded-full bg-status-live transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
             </div>
           </div>
 
-          {/* Device Breakdown */}
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <h3 className="text-base font-semibold">Active Devices</h3>
-            <div className="mt-4 space-y-3">
-              {(snapshot?.devices ?? []).map((d) => {
-                const totalDevices = Math.max(
-                  (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
-                  1
-                );
-                const pct = Math.round((d.activeUsers / totalDevices) * 100);
-                return (
-                  <div key={d.device} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="capitalize">{d.device}</span>
-                      <span className="font-semibold text-brand-primary dark:text-brand-highlight">
-                        {d.activeUsers} ({pct}%)
-                      </span>
+          {/* Views by Page Title */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Views by Page title</h3>
+                <span className="h-2 w-2 rounded-full bg-brand-primary dark:bg-brand-highlight" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <span>Page Title</span>
+                <span>Views</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(snapshot?.topPages ?? []).map((item, idx) => {
+                  const pct = Math.round((item.activeUsers / maxPageUsers) * 100);
+                  return (
+                    <div key={`${item.page}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate pr-2">{item.page}</span>
+                        <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
+                          {item.activeUsers}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                        <div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
-                      <div
-                        className="h-full rounded-full bg-brand-highlight transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+            </div>
+          </div>
+
+          {/* Active Users by City */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Active users by City</h3>
+                <span className="h-2 w-2 rounded-full bg-status-live" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <span>City</span>
+                <span>Active Users</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(snapshot?.topCities ?? []).map((c, idx) => {
+                  const maxCity = Math.max(...(snapshot?.topCities?.map((x) => x.activeUsers) ?? [1]), 1);
+                  const pct = Math.round((c.activeUsers / maxCity) * 100);
+                  return (
+                    <div key={`${c.city}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate pr-2">{c.city}</span>
+                        <span className="font-semibold tabular-nums text-status-live">{c.activeUsers}</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                        <div className="h-full rounded-full bg-status-live transition-all" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+            </div>
+          </div>
+
+          {/* Sessions by Primary Channel */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Sessions by Primary Channel</h3>
+                <span className="h-2 w-2 rounded-full bg-brand-primary dark:bg-brand-highlight" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <span>Channel</span>
+                <span>Sessions</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(snapshot?.topChannels ?? []).map((ch, idx) => {
+                  const maxCh = Math.max(...(snapshot?.topChannels?.map((x) => x.sessions) ?? [1]), 1);
+                  const pct = Math.round((ch.sessions / maxCh) * 100);
+                  return (
+                    <div key={`${ch.channel}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate pr-2">{ch.channel}</span>
+                        <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
+                          {ch.sessions}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                        <div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+            </div>
+          </div>
+
+          {/* Sessions by Source / Medium */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Sessions by Source / Medium</h3>
+                <span className="h-2 w-2 rounded-full bg-brand-highlight" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <span>Source / Medium</span>
+                <span>Sessions</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(snapshot?.topSources ?? []).map((s, idx) => {
+                  const maxSrc = Math.max(...(snapshot?.topSources?.map((x) => x.sessions) ?? [1]), 1);
+                  const pct = Math.round((s.sessions / maxSrc) * 100);
+                  return (
+                    <div key={`${s.source}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate pr-2">{s.source}</span>
+                        <span className="font-semibold tabular-nums">{s.sessions}</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                        <div className="h-full rounded-full bg-brand-highlight transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+            </div>
+          </div>
+
+          {/* Active Devices */}
+          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Active users by Device</h3>
+                <span className="h-2 w-2 rounded-full bg-brand-highlight" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <span>Device</span>
+                <span>Users</span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(snapshot?.devices ?? []).map((d, idx) => {
+                  const totalDevices = Math.max(
+                    (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
+                    1
+                  );
+                  const pct = Math.round((d.activeUsers / totalDevices) * 100);
+                  return (
+                    <div key={`${d.device}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="capitalize">{d.device}</span>
+                        <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
+                          {d.activeUsers} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
+                        <div className="h-full rounded-full bg-brand-highlight transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
+              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
             </div>
           </div>
         </section>
