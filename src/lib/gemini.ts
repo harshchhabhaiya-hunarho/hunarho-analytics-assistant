@@ -3,7 +3,8 @@ import { AnalyticsSnapshot } from "./ga4";
 export async function askGeminiAnalytics(
   query: string,
   snapshot: AnalyticsSnapshot,
-  history: Array<{ query: string; answer: string }> = []
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today"
 ): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
@@ -21,7 +22,8 @@ export async function askGeminiAnalytics(
 Answer the user's question in 1-2 clear, natural spoken sentences using ONLY the live GA4 data below.
 Do not invent numbers. If a metric is not in the data, say so briefly.
 
-Live GA4 Data:
+Selected Date Range: ${dateRangeLabel}
+Live GA4 Data (already filtered for ${dateRangeLabel}):
 ${JSON.stringify(snapshot, null, 2)}
 ${historyText}
 User Question: "${query}"`;

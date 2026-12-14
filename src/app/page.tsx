@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowUpRight,
@@ -110,6 +111,7 @@ const QUICK_COMMANDS = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [darkMode, setDarkMode] = useState(false);
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [selectedSite, setSelectedSite] = useState("hunarho");
@@ -332,7 +334,11 @@ export default function Home() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    askAssistant(queryText, true);
+    const q = queryText.trim();
+    if (!q) return;
+    router.push(
+      `/chat?q=${encodeURIComponent(q)}&site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
+    );
   };
 
   const clearChatHistory = async () => {
@@ -494,12 +500,10 @@ export default function Home() {
                   onPointerUp={() => {
                     startYRef.current = null;
                     setDragY(0);
-                    if (!isLocked && isListening) stopListening();
                   }}
                   onPointerCancel={() => {
                     startYRef.current = null;
                     setDragY(0);
-                    if (!isLocked && isListening) stopListening();
                   }}
                   onClick={() => {
                     if (isLocked) stopListening();
@@ -598,8 +602,9 @@ export default function Home() {
                     key={`${cmd}-${idx}`}
                     onClick={() => {
                       if (marqueeDraggedRef.current) return;
-                      setQueryText(cmd);
-                      askAssistant(cmd, true);
+                      router.push(
+                        `/chat?q=${encodeURIComponent(cmd)}&site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
+                      );
                     }}
                     className="shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary transition cursor-pointer"
                   >

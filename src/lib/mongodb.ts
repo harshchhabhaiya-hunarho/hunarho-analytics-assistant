@@ -10,6 +10,7 @@ export interface AnalyticsSnapshotDoc extends AnalyticsSnapshot {
 
 export interface ChatDoc {
   _id?: ObjectId;
+  sessionId?: string;
   query: string;
   answer: string;
   intent: string;
@@ -42,8 +43,8 @@ async function getDb(): Promise<Db | null> {
 
   if (!global._mongoIndexesReady) {
     await Promise.all([
-      db.collection("analytics_snapshots").createIndex({ recordedAt: -1 }),
-      db.collection("chats").createIndex({ createdAt: -1 }),
+      db.collection("analytics_snapshots").createIndex({ siteId: 1, recordedAt: -1 }),
+      db.collection("chats").createIndex({ sessionId: 1, createdAt: -1 }),
     ]);
     global._mongoIndexesReady = true;
   }
@@ -71,7 +72,7 @@ export async function saveSnapshotIfDue(snapshot: AnalyticsSnapshot): Promise<vo
     if (!col) return;
 
     const latest = await col.findOne(
-      {},
+      { siteId: snapshot.siteId },
       { sort: { recordedAt: -1 }, projection: { recordedAt: 1 } }
     );
 

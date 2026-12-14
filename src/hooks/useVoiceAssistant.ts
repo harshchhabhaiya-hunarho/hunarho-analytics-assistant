@@ -17,6 +17,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
   const vadRafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const isLockedRef = useRef(false);
+  const audioUnlockedRef = useRef(false);
   const onTranscriptRef = useRef(onTranscript);
 
   useEffect(() => {
@@ -81,8 +82,9 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     setError(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
 
-    // Unlock mobile audio element synchronously on user gesture for hands-free autoplay
-    if (typeof window !== "undefined") {
+    // Unlock mobile audio element once on user gesture for hands-free autoplay
+    if (typeof window !== "undefined" && !audioUnlockedRef.current) {
+      audioUnlockedRef.current = true;
       if (!audioRef.current) {
         audioRef.current = new Audio();
       }

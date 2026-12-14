@@ -41,18 +41,22 @@ export async function POST(req: NextRequest) {
       preset?: string;
       startDate?: string;
       endDate?: string;
+      sessionId?: string;
       history?: Array<{ query: string; answer: string }>;
     };
     const query = body.query?.trim() || "How many people are active right now?";
     const history = Array.isArray(body.history) ? body.history : [];
+    const sessionId = body.sessionId;
     const detectedPreset = detectPresetFromQuery(query);
-    const dateRange = resolveDateRange(detectedPreset ?? body.preset, body.startDate, body.endDate);
+    const activePreset = detectedPreset ?? body.preset ?? "today";
+    const dateRange = resolveDateRange(activePreset, body.startDate, body.endDate);
+    const dateRangeLabel = `${dateRange.startDate} to ${dateRange.endDate}`;
 
     const snapshot = await fetchAnalyticsSnapshot(body.site, dateRange);
 
-    const groqAnswer = await askGroqAnalytics(query, snapshot, history);
+    const groqAnswer = await askGroqAnalytics(query, snapshot, history, dateRangeLabel);
     if (groqAnswer) {
-      void createChatRecord({ query, answer: groqAnswer, intent: "groq_ai", mode: "groq" });
+      void createChatRecord({ sessionId, query, answer: groqAnswer, intent: "groq_ai", mode: "groq" });
       return NextResponse.json({
         query,
         intent: "groq_ai",
@@ -62,9 +66,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const geminiAnswer = await askGeminiAnalytics(query, snapshot, history);
+    const geminiAnswer = await askGeminiAnalytics(query, snapshot, history, dateRangeLabel);
     if (geminiAnswer) {
-      void createChatRecord({ query, answer: geminiAnswer, intent: "gemini_ai", mode: "gemini" });
+      void createChatRecord({ sessionId, query, answer: geminiAnswer, intent: "gemini_ai", mode: "gemini" });
       return NextResponse.json({
         query,
         intent: "gemini_ai",
@@ -75,7 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { intent, answer } = resolveVoiceIntent(query, snapshot);
-    void createChatRecord({ query, answer, intent, mode: "rules" });
+    void createChatRecord({ sessionId, query, answer, intent, mode: "rules" });
 
     return NextResponse.json({
       query,

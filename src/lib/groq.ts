@@ -3,7 +3,8 @@ import { AnalyticsSnapshot } from "./ga4";
 export async function askGroqAnalytics(
   query: string,
   snapshot: AnalyticsSnapshot,
-  history: Array<{ query: string; answer: string }> = []
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today"
 ): Promise<string | null> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
@@ -12,7 +13,7 @@ export async function askGroqAnalytics(
 Answer the user's question in 1-2 clear, natural spoken sentences using ONLY the provided live GA4 data.
 Do not invent numbers. If a metric is not in the data, say so briefly.`;
 
-  const userPrompt = `Live GA4 Data:\n${JSON.stringify(snapshot, null, 2)}\n\nUser Question: "${query}"`;
+  const userPrompt = `Selected Date Range: ${dateRangeLabel}\nLive GA4 Data (already filtered for ${dateRangeLabel}):\n${JSON.stringify(snapshot, null, 2)}\n\nUser Question: "${query}"`;
 
   const historyMessages = history
     .slice(0, 3)
