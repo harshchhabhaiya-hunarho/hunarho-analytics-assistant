@@ -1,0 +1,153 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Pause, Play, Sparkles, X } from "lucide-react";
+import { AuroraBackground } from "@/components/ui/aurora-background";
+import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
+
+function LiveContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const site = searchParams.get("site") ?? "avgc-hunarho";
+  const preset = searchParams.get("preset") ?? "today";
+
+  const [sessionId] = useState(() => `live_${Date.now()}`);
+  const [turns, setTurns] = useState<Array<{ id: string; query: string; answer: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const startedRef = useRef(false);
+
+  const askLive = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      setLoading(true);
+      try {
+        const res = await fetch("/api/analytics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: trimmed,
+            site,
+            preset,
+            sessionId,
+            history: turns.slice(-3).map(({ query, answer }) => ({ query, answer })),
+          }),
+        });
+        const data = (await res.json()) as { answer?: string };
+        const answer = data.answer ?? "Sorry, I couldn't fetch that data.";
+        setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer }]);
+        void speak(answer);
+      } catch {
+        const errMsg = "Sorry, I couldn't reach the analytics server.";
+        setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer: errMsg }]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [site, preset, sessionId]
+  );
+
+  const { isListening, isSpeaking, startListening, stopListening, speak } =
+    useVoiceAssistant((transcript) => {
+      void askLive(transcript);
+    });
+
+  useEffect(() => {
+    if (!startedRef.current) {
+      startedRef.current = true;
+      void startListening(true);
+    }
+    return () => {
+      stopListening();
+    };
+  }, [startListening, stopListening]);
+
+  const currentTurn = turns[turns.length - 1];
+
+  return (
+    <AuroraBackground className="h-dvh min-h-0 overflow-hidden justify-between">
+      {/* Bottom Ambient Blue Glow */}
+      <div
+        className={`animate-gemini-glow pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-brand-primary/35 via-[#1d4ed8]/20 to-transparent blur-2xl transition-opacity duration-500 dark:from-[#1d4ed8]/65 dark:via-[#36348E]/40 ${
+          isListening || isSpeaking ? "opacity-100" : "opacity-60"
+        }`}
+      />
+
+      {/* Top Live Header */}
+      <div className="relative z-10 flex items-center justify-center pt-6">
+        <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
+          <Sparkles
+            className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${
+              isListening ? "animate-pulse" : ""
+            }`}
+          />
+          {isListening
+            ? "Live • Listening..."
+            : isSpeaking
+            ? "Live • Speaking..."
+            : loading
+            ? "Live • Thinking..."
+            : "Live"}
+        </span>
+      </div>
+
+      {/* Center Current Request & Response */}
+      <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+        {!currentTurn ? (
+          <p className="text-base text-text-muted">Speak your analytics question...</p>
+        ) : (
+          <div key={currentTurn.id} className="animate-fade-up space-y-5">
+            <p className="text-sm font-medium text-text-muted">“{currentTurn.query}”</p>
+            <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
+              {currentTurn.answer}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Controls: Hold/Pause & End */}
+      <div className="relative z-10 flex items-center justify-center gap-8 pb-10 pt-4">
+        <button
+          type="button"
+          onClick={() => {
+            if (isListening) {
+              stopListening();
+            } else {
+              void startListening(true);
+            }
+          }}
+          className="flex flex-col items-center gap-2 cursor-pointer group"
+        >
+          <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
+            {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+          </span>
+          <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            stopListening();
+            router.push("/");
+          }}
+          className="flex flex-col items-center gap-2 cursor-pointer group"
+        >
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
+            <X className="h-6 w-6" />
+          </span>
+          <span className="text-xs text-text-muted">End</span>
+        </button>
+      </div>
+    </AuroraBackground>
+  );
+}
+
+export default function LivePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-bg-primary" />}>
+      <LiveContent />
+    </Suspense>
+  );
+}

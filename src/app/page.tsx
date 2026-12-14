@@ -479,51 +479,17 @@ export default function Home() {
                 )}
                 <button
                   type="button"
-                  onPointerDown={(e) => {
-                    if (isLocked) return;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    startYRef.current = e.clientY;
-                    setDragY(0);
-                    setVoiceSessionActive(true);
-                    startListening(true);
-                  }}
-                  onPointerMove={(e) => {
-                    if (startYRef.current === null || isLocked) return;
-                    const delta = Math.max(-72, Math.min(0, e.clientY - startYRef.current));
-                    setDragY(delta);
-                    if (delta <= -56) {
-                      startYRef.current = null;
-                      setDragY(0);
-                      startListening(true);
-                    }
-                  }}
-                  onPointerUp={() => {
-                    startYRef.current = null;
-                    setDragY(0);
-                  }}
-                  onPointerCancel={() => {
-                    startYRef.current = null;
-                    setDragY(0);
-                  }}
                   onClick={() => {
-                    if (isLocked) stopListening();
+                    router.push(
+                      `/live?site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
+                    );
                   }}
                   disabled={!supported || loading}
-                  style={{ transform: `translateY(${dragY}px)` }}
-                  className={`relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full transition-shadow cursor-pointer sm:h-22 sm:w-22 ${isListening
-                    ? "bg-brand-highlight text-[#414042] ring-8 ring-brand-highlight/25 shadow-xl"
-                    : "bg-brand-primary text-white hover:scale-105 hover:shadow-xl shadow-lg"
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  aria-label={isLocked ? "Stop locked microphone" : "Hold to speak, slide up to lock"}
-                  title={isLocked ? "Tap to stop" : "Hold to speak, slide up to lock"}
+                  className="relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl cursor-pointer sm:h-22 sm:w-22 disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Start Live Voice Chat"
+                  title="Tap to start Live Voice Chat"
                 >
-                  {isLocked ? (
-                    <Lock className="h-8 w-8" />
-                  ) : isListening ? (
-                    <MicOff className="h-8 w-8" />
-                  ) : (
-                    <Mic className="h-8 w-8" />
-                  )}
+                  <Mic className="h-8 w-8" />
                 </button>
               </div>
             </div>
