@@ -81,6 +81,16 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     setError(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
 
+    // Unlock mobile audio element synchronously on user gesture for hands-free autoplay
+    if (typeof window !== "undefined") {
+      if (!audioRef.current) {
+        audioRef.current = new Audio();
+      }
+      audioRef.current.src =
+        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      void audioRef.current.play().catch(() => {});
+    }
+
     try {
       window.speechSynthesis?.cancel();
       audioRef.current?.pause();
@@ -201,11 +211,15 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
       };
 
       try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 4000);
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text }),
+          signal: controller.signal,
         });
+        clearTimeout(timeout);
 
         if (res.ok) {
           const blob = await res.blob();
@@ -214,8 +228,9 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
             if (prev) URL.revokeObjectURL(prev);
             return url;
           });
-          const audio = new Audio(url);
+          const audio = audioRef.current ?? new Audio();
           audioRef.current = audio;
+          audio.src = url;
           audio.onplay = () => setIsSpeaking(true);
           audio.onended = resumeIfLocked;
           audio.onerror = resumeIfLocked;

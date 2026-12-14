@@ -479,7 +479,7 @@ export default function Home() {
                     startYRef.current = e.clientY;
                     setDragY(0);
                     setVoiceSessionActive(true);
-                    startListening(false);
+                    startListening(true);
                   }}
                   onPointerMove={(e) => {
                     if (startYRef.current === null || isLocked) return;
