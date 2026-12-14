@@ -284,7 +284,7 @@ export default function Home() {
         const data = await res.json();
         if (data.answer) {
           setAssistantAnswer(data.answer);
-          if (shouldSpeak && voiceOutputEnabled && voiceSessionActive) speak(data.answer);
+          if (shouldSpeak && voiceOutputEnabled) speak(data.answer);
 
           const entry: ChatEntry = {
             id: `${Date.now()}`,
