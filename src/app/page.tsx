@@ -106,8 +106,14 @@ const QUICK_COMMANDS = [
   "Which pages are getting the most traffic?",
   "Are people on the AVGC Lab page?",
   "Which countries are visitors coming from?",
+  "Which cities have the most active users?",
   "How many people visited today?",
+  "How many visitors in the last 7 days?",
+  "Show me the last 28 days summary",
   "Show me the traffic sources",
+  "Which primary channels bring the most sessions?",
+  "Are visitors using mobile or desktop?",
+  "What is our pages per visitor today?",
 ];
 
 export default function Home() {
@@ -137,6 +143,7 @@ export default function Home() {
   );
   const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [showAllCities, setShowAllCities] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
   const [voiceSessionActive, setVoiceSessionActive] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -560,7 +567,7 @@ export default function Home() {
               onPointerLeave={() => {
                 isDraggingMarqueeRef.current = false;
               }}
-              className="mt-5 w-full max-w-5xl overflow-x-auto select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+              className="no-scrollbar mt-5 w-full max-w-5xl overflow-x-auto select-none cursor-grab active:cursor-grabbing [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
             >
               <div className="flex w-max animate-marquee gap-2.5 hover:[animation-play-state:paused]">
                 {[...QUICK_COMMANDS, ...QUICK_COMMANDS].map((cmd, idx) => (
@@ -584,7 +591,7 @@ export default function Home() {
 
         {/* 1-Click Site Filter Tabs */}
         {sites.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => setSelectedSite("all")}
@@ -873,8 +880,11 @@ export default function Home() {
                 <span>City</span>
                 <span>Active Users</span>
               </div>
-              <div className="mt-3 space-y-3">
-                {(snapshot?.topCities ?? []).map((c, idx) => {
+              <div className="mt-3 max-h-80 space-y-3 overflow-y-auto pr-1">
+                {(showAllCities
+                  ? snapshot?.topCities ?? []
+                  : (snapshot?.topCities ?? []).slice(0, 6)
+                ).map((c, idx) => {
                   const maxCity = Math.max(...(snapshot?.topCities?.map((x) => x.activeUsers) ?? [1]), 1);
                   const pct = Math.round((c.activeUsers / maxCity) * 100);
                   return (
@@ -893,6 +903,25 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+              <div className="flex items-center gap-3">
+                {(snapshot?.topCities?.length ?? 0) > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCities((v) => !v)}
+                    className="font-semibold text-text-muted hover:text-text-primary cursor-pointer"
+                  >
+                    {showAllCities
+                      ? "Show less"
+                      : `Show more (${(snapshot?.topCities?.length ?? 0) - 6})`}
+                  </button>
+                )}
+                <Link
+                  href="/cities"
+                  className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                >
+                  View cities →
+                </Link>
+              </div>
             </div>
           </div>
 

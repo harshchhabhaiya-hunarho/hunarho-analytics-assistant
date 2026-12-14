@@ -95,6 +95,30 @@ const EMPTY_SNAPSHOT: Omit<AnalyticsSnapshot, "siteId" | "siteName"> = {
   updatedAt: new Date().toISOString(),
 };
 
+function isUnset(val?: string | null): boolean {
+  const v = (val ?? "").trim().toLowerCase();
+  return !v || v === "(not set)" || v === "(other)";
+}
+
+function aggregateByKey<T extends Record<string, unknown>>(
+  items: Array<{ key: string; value: number }>,
+  limit: number,
+  build: (key: string, value: number) => T
+): T[] {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    map.set(item.key, (map.get(item.key) ?? 0) + item.value);
+  }
+  return Array.from(map.entries())
+    .map(([k, v]) => build(k, v))
+    .sort((a, b) => {
+      const va = (a as unknown as { activeUsers?: number; sessions?: number }).activeUsers ?? (a as unknown as { sessions?: number }).sessions ?? 0;
+      const vb = (b as unknown as { activeUsers?: number; sessions?: number }).activeUsers ?? (b as unknown as { sessions?: number }).sessions ?? 0;
+      return vb - va;
+    })
+    .slice(0, limit);
+}
+
 export async function fetchAnalyticsSnapshot(
   siteId?: string,
   dateRange: { startDate: string; endDate: string } = { startDate: "today", endDate: "today" }
@@ -124,16 +148,16 @@ export async function fetchAnalyticsSnapshot(
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
-        dimensions: [{ name: "pageTitle" }],
+        dimensions: [{ name: "pageTitle" }, { name: "pagePath" }],
         metrics: [{ name: "screenPageViews" }],
-        limit: 8,
+        limit: 12,
       }),
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
         dimensions: [{ name: "country" }],
         metrics: [{ name: "activeUsers" }],
-        limit: 5,
+        limit: 8,
       }),
       ga.client.runReport({
         property,
@@ -151,14 +175,14 @@ export async function fetchAnalyticsSnapshot(
         dateRanges: [dateRange],
         dimensions: [{ name: "sessionSourceMedium" }],
         metrics: [{ name: "sessions" }],
-        limit: 5,
+        limit: 8,
       }),
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
-        dimensions: [{ name: "city" }],
+        dimensions: [{ name: "city" }, { name: "country" }],
         metrics: [{ name: "activeUsers" }],
-        limit: 6,
+        limit: 100,
       }),
       ga.client.runReport({
         property,
@@ -180,30 +204,67 @@ export async function fetchAnalyticsSnapshot(
   const todayVisitors = Number(todayReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const todayPageViews = Number(todayReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
 
-  const topPages: PageMetric[] = (pagesReport[0]?.rows ?? []).map((row) => ({
-    page: row.dimensionValues?.[0]?.value || "Unknown Page",
-    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
-  }));
+  const topPages: PageMetric[] = aggregateByKey(
+    (pagesReport[0]?.rows ?? []).map((row) => {
+      const title = row.dimensionValues?.[0]?.value;
+      const path = row.dimensionValues?.[1]?.value;
+      const label = !isUnset(title)
+        ? title!.trim()
+        : !isUnset(path)
+        ? path!.trim() === "/"
+          ? "Homepage (/)"
+          : path!.trim()
+        : "Non-Page Event";
+      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
+    }),
+    8,
+    (page, activeUsers) => ({ page, activeUsers })
+  );
 
-  const topCountries: CountryMetric[] = (countriesReport[0]?.rows ?? []).map((row) => ({
-    country: row.dimensionValues?.[0]?.value || "Unknown",
-    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
-  }));
+  const topCountries: CountryMetric[] = aggregateByKey(
+    (countriesReport[0]?.rows ?? []).map((row) => {
+      const raw = row.dimensionValues?.[0]?.value;
+      const label = isUnset(raw) ? "Private / Undetected Country" : raw!.trim();
+      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
+    }),
+    6,
+    (country, activeUsers) => ({ country, activeUsers })
+  );
 
-  const devices: DeviceMetric[] = (devicesReport[0]?.rows ?? []).map((row) => ({
-    device: row.dimensionValues?.[0]?.value || "unknown",
-    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
-  }));
+  const devices: DeviceMetric[] = aggregateByKey(
+    (devicesReport[0]?.rows ?? []).map((row) => {
+      const raw = row.dimensionValues?.[0]?.value;
+      const label = isUnset(raw) ? "Other / Unknown" : raw!.trim();
+      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
+    }),
+    5,
+    (device, activeUsers) => ({ device, activeUsers })
+  );
 
-  const topSources: SourceMetric[] = (sourcesReport[0]?.rows ?? []).map((row) => ({
-    source: row.dimensionValues?.[0]?.value || "(direct)",
-    sessions: Number(row.metricValues?.[0]?.value ?? 0),
-  }));
+  const topSources: SourceMetric[] = aggregateByKey(
+    (sourcesReport[0]?.rows ?? []).map((row) => {
+      const raw = row.dimensionValues?.[0]?.value;
+      const label = isUnset(raw) ? "Unattributed / Direct" : raw!.trim();
+      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
+    }),
+    6,
+    (source, sessions) => ({ source, sessions })
+  );
 
-  const topCities: CityMetric[] = (citiesReport[0]?.rows ?? []).map((row) => ({
-    city: row.dimensionValues?.[0]?.value || "(not set)",
-    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
-  }));
+  const topCities: CityMetric[] = aggregateByKey(
+    (citiesReport[0]?.rows ?? []).map((row) => {
+      const city = row.dimensionValues?.[0]?.value;
+      const country = row.dimensionValues?.[1]?.value;
+      const label = !isUnset(city)
+        ? city!.trim()
+        : !isUnset(country)
+        ? `${country!.trim()} (City undetected)`
+        : "Private / Undetected Location";
+      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
+    }),
+    100,
+    (city, activeUsers) => ({ city, activeUsers })
+  );
 
   const topChannels: ChannelMetric[] = (channelsReport[0]?.rows ?? []).map((row) => ({
     channel: row.dimensionValues?.[0]?.value || "Unassigned",
@@ -244,6 +305,9 @@ async function fetchAllWebsitesSnapshot(
   const countryMap = new Map<string, number>();
   const sourceMap = new Map<string, number>();
   const deviceMap = new Map<string, number>();
+  const cityMap = new Map<string, number>();
+  const channelMap = new Map<string, number>();
+  const trendMap = new Map<string, { visitors: number; pageViews: number }>();
 
   let activeUsers = 0;
   let todayVisitors = 0;
@@ -269,6 +333,19 @@ async function fetchAllWebsitesSnapshot(
     for (const d of snap.devices) {
       deviceMap.set(d.device, (deviceMap.get(d.device) ?? 0) + d.activeUsers);
     }
+    for (const ct of snap.topCities ?? []) {
+      cityMap.set(ct.city, (cityMap.get(ct.city) ?? 0) + ct.activeUsers);
+    }
+    for (const ch of snap.topChannels ?? []) {
+      channelMap.set(ch.channel, (channelMap.get(ch.channel) ?? 0) + ch.sessions);
+    }
+    for (const pt of snap.dailyTrend ?? []) {
+      const prev = trendMap.get(pt.date) ?? { visitors: 0, pageViews: 0 };
+      trendMap.set(pt.date, {
+        visitors: prev.visitors + pt.visitors,
+        pageViews: prev.pageViews + pt.pageViews,
+      });
+    }
   }
 
   return {
@@ -285,14 +362,25 @@ async function fetchAllWebsitesSnapshot(
     topCountries: Array.from(countryMap.entries())
       .map(([country, activeUsers]) => ({ country, activeUsers }))
       .sort((a, b) => b.activeUsers - a.activeUsers)
-      .slice(0, 5),
+      .slice(0, 6),
     topSources: Array.from(sourceMap.entries())
       .map(([source, sessions]) => ({ source, sessions }))
       .sort((a, b) => b.sessions - a.sessions)
-      .slice(0, 5),
+      .slice(0, 6),
     devices: Array.from(deviceMap.entries())
       .map(([device, activeUsers]) => ({ device, activeUsers }))
       .sort((a, b) => b.activeUsers - a.activeUsers),
+    topCities: Array.from(cityMap.entries())
+      .map(([city, activeUsers]) => ({ city, activeUsers }))
+      .sort((a, b) => b.activeUsers - a.activeUsers)
+      .slice(0, 100),
+    topChannels: Array.from(channelMap.entries())
+      .map(([channel, sessions]) => ({ channel, sessions }))
+      .sort((a, b) => b.sessions - a.sessions)
+      .slice(0, 5),
+    dailyTrend: Array.from(trendMap.entries())
+      .map(([date, v]) => ({ date, visitors: v.visitors, pageViews: v.pageViews }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
     siteBreakdown: snapshots.map((s) => ({
       id: s.siteId,
       name: s.siteName,
