@@ -93,27 +93,29 @@ function ChatContent() {
     <AuroraBackground className="overflow-x-hidden">
       <header className="sticky top-3 z-20 px-3 sm:px-6">
         <div className="glass-panel mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-surface/80 px-3 py-1.5 text-xs font-semibold hover:border-brand-primary transition"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary transition sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Dashboard
+              <span className="hidden sm:inline">Dashboard</span>
+              <span className="sm:hidden">Back</span>
             </Link>
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
-              <h1 className="text-sm font-semibold sm:text-base">Hunarho Analytics Chat</h1>
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <Sparkles className="h-4 w-4 shrink-0 text-brand-primary dark:text-brand-highlight" />
+              <h1 className="truncate text-sm font-semibold sm:text-base">Hunarho Analytics Chat</h1>
             </div>
           </div>
 
           <button
             type="button"
             onClick={startNewChat}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 transition cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-brand-primary px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 transition cursor-pointer sm:gap-1.5 sm:px-3"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Chat
+            <span className="hidden sm:inline">New Chat</span>
+            <span className="sm:hidden">New</span>
           </button>
         </div>
       </header>
@@ -173,7 +175,7 @@ function ChatContent() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask a question about your analytics..."
-            className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-sm outline-none"
+            className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-base outline-none sm:text-sm"
           />
           <button
             type="submit"

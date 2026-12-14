@@ -560,7 +560,7 @@ export default function Home() {
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder='Ask e.g. "How many people are on AVGC Lab?"'
-                className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm outline-none focus:border-brand-primary transition"
+                className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-bg-primary px-4 py-2.5 text-base outline-none focus:border-brand-primary transition sm:text-sm"
               />
               <button
                 type="submit"
