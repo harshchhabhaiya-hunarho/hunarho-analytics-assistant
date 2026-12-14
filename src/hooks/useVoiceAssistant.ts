@@ -121,24 +121,32 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
       // Automatic silence detection (VAD) when in hands-free / locked mode
       if (lock && typeof AudioContext !== "undefined") {
         const ctx = new AudioContext();
+        if (ctx.state === "suspended") {
+          await ctx.resume();
+        }
         audioCtxRef.current = ctx;
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
-        analyser.fftSize = 512;
+        analyser.fftSize = 1024;
         source.connect(analyser);
 
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const dataArray = new Uint8Array(analyser.fftSize);
         let hasSpoken = false;
         let silenceStart: number | null = null;
-        const SPEECH_THRESHOLD = 18;
-        const SILENCE_DURATION_MS = 1400;
+        const RMS_THRESHOLD = 0.025;
+        const SILENCE_DURATION_MS = 1200;
 
         const checkVolume = () => {
           if (recorder.state !== "recording") return;
-          analyser.getByteFrequencyData(dataArray);
-          const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+          analyser.getByteTimeDomainData(dataArray);
+          let sumSq = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            const norm = (dataArray[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / dataArray.length);
 
-          if (avg > SPEECH_THRESHOLD) {
+          if (rms > RMS_THRESHOLD) {
             hasSpoken = true;
             silenceStart = null;
           } else if (hasSpoken) {

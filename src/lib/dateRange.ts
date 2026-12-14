@@ -75,3 +75,17 @@ export function resolveDateRange(
       return { startDate: "today", endDate: "today" };
   }
 }
+
+export function detectPresetFromQuery(query: string): DatePreset | null {
+  const q = query.toLowerCase();
+  if (q.includes("yesterday")) return "yesterday";
+  if (q.includes("last 7") || q.includes("past 7") || q.includes("7 days")) return "last_7_days";
+  if (q.includes("last 28") || q.includes("past 28") || q.includes("28 days")) return "last_28_days";
+  if (q.includes("last 30") || q.includes("past 30") || q.includes("30 days")) return "last_30_days";
+  if (q.includes("this week")) return "this_week";
+  if (q.includes("last week")) return "last_week";
+  if (q.includes("this month")) return "this_month";
+  if (q.includes("last month")) return "last_month";
+  if (q.includes("today")) return "today";
+  return null;
+}

@@ -5,7 +5,7 @@ import { askGroqAnalytics } from "@/lib/groq";
 import { resolveVoiceIntent } from "@/lib/intents";
 import { saveSnapshotIfDue, createChatRecord } from "@/lib/mongodb";
 import { getConfiguredSites } from "@/lib/sites";
-import { resolveDateRange } from "@/lib/dateRange";
+import { detectPresetFromQuery, resolveDateRange } from "@/lib/dateRange";
 
 export async function GET(req: NextRequest) {
   try {
@@ -45,7 +45,8 @@ export async function POST(req: NextRequest) {
     };
     const query = body.query?.trim() || "How many people are active right now?";
     const history = Array.isArray(body.history) ? body.history : [];
-    const dateRange = resolveDateRange(body.preset, body.startDate, body.endDate);
+    const detectedPreset = detectPresetFromQuery(query);
+    const dateRange = resolveDateRange(detectedPreset ?? body.preset, body.startDate, body.endDate);
 
     const snapshot = await fetchAnalyticsSnapshot(body.site, dateRange);
 
