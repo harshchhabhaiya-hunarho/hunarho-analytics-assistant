@@ -284,7 +284,7 @@ export default function Home() {
         const data = await res.json();
         if (data.answer) {
           setAssistantAnswer(data.answer);
-          if (shouldSpeak && voiceOutputEnabled) speak(data.answer);
+          if (shouldSpeak && voiceOutputEnabled && voiceSessionActive) speak(data.answer);
 
           const entry: ChatEntry = {
             id: `${Date.now()}`,
@@ -451,15 +451,15 @@ export default function Home() {
           <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/10 blur-3xl dark:bg-brand-primary/20" />
 
           <div className="relative flex w-full min-w-0 flex-col items-center text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-accent-soft/60 px-3 py-1 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
+            {/* <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-accent-soft/60 px-3 py-1 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
               {isListening
                 ? "Listening..."
                 : loading
                   ? "Analyzing GA4..."
                   : "Ready for Voice Command"}
-            </span>
+            </span> */}
 
-            <div className="relative mt-10 flex flex-col items-center">
+            <div className="relative flex flex-col items-center">
               {/* Slide-up Lock Track (visible while holding, positioned cleanly above mic) */}
               {isListening && !isLocked && (
                 <div
@@ -533,7 +533,7 @@ export default function Home() {
                 ? "Microphone locked on — tap the Lock button to stop"
                 : isSpeaking
                   ? "Assistant is speaking..."
-                  : "Hold mic to speak • Slide up to lock"}
+                  : "Tap mic to start hands-free Live chat"}
             </p>
 
             {/* Live Conversation opens in full-screen Gemini Live overlay */}
@@ -735,8 +735,8 @@ export default function Home() {
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
                   ? snapshot.dailyTrend.map((d) =>
-                      d.visitors > 0 ? Number((d.pageViews / d.visitors).toFixed(1)) : 0
-                    )
+                    d.visitors > 0 ? Number((d.pageViews / d.visitors).toFixed(1)) : 0
+                  )
                   : historySeries.pagesPerVisitor
               }
             />
