@@ -178,16 +178,28 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     }
   }, []);
 
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.speechSynthesis?.cancel();
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setIsSpeaking(false);
+  }, []);
+
   const stopListening = useCallback(() => {
     setIsLocked(false);
     isLockedRef.current = false;
     setIsListening(false);
+    stopSpeaking();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       mediaRecorderRef.current.stop();
     } else {
       stopStream();
     }
-  }, []);
+  }, [stopSpeaking]);
 
   const toggleLock = useCallback(() => {
     if (isLockedRef.current) {
