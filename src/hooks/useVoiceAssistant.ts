@@ -13,6 +13,8 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const vadRafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const isLockedRef = useRef(false);
   const onTranscriptRef = useRef(onTranscript);
@@ -36,7 +38,19 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     }
   }, []);
 
+  const stopVad = () => {
+    if (vadRafRef.current !== null) {
+      cancelAnimationFrame(vadRafRef.current);
+      vadRafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+  };
+
   const stopStream = () => {
+    stopVad();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   };
@@ -69,6 +83,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
 
     try {
       window.speechSynthesis?.cancel();
+      audioRef.current?.pause();
 
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
         setIsLocked(lock);
@@ -93,6 +108,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
         const blob = new Blob(chunksRef.current, { type: mimeType });
         chunksRef.current = [];
         stopStream();
+        setIsListening(false);
         void transcribeAudio(blob);
       };
 
@@ -101,6 +117,42 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
       isLockedRef.current = lock;
       setIsListening(true);
       recorder.start();
+
+      // Automatic silence detection (VAD) when in hands-free / locked mode
+      if (lock && typeof AudioContext !== "undefined") {
+        const ctx = new AudioContext();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        let hasSpoken = false;
+        let silenceStart: number | null = null;
+        const SPEECH_THRESHOLD = 18;
+        const SILENCE_DURATION_MS = 1400;
+
+        const checkVolume = () => {
+          if (recorder.state !== "recording") return;
+          analyser.getByteFrequencyData(dataArray);
+          const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+
+          if (avg > SPEECH_THRESHOLD) {
+            hasSpoken = true;
+            silenceStart = null;
+          } else if (hasSpoken) {
+            if (silenceStart === null) {
+              silenceStart = Date.now();
+            } else if (Date.now() - silenceStart >= SILENCE_DURATION_MS) {
+              recorder.stop();
+              return;
+            }
+          }
+          vadRafRef.current = requestAnimationFrame(checkVolume);
+        };
+        vadRafRef.current = requestAnimationFrame(checkVolume);
+      }
     } catch {
       setError("Microphone permission denied.");
       setIsListening(false);
@@ -127,46 +179,59 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     }
   }, [startListening, stopListening]);
 
-  const speak = useCallback(async (text: string) => {
-    if (typeof window === "undefined") return;
-    window.speechSynthesis?.cancel();
-    audioRef.current?.pause();
+  const speak = useCallback(
+    async (text: string) => {
+      if (typeof window === "undefined") return;
+      window.speechSynthesis?.cancel();
+      audioRef.current?.pause();
 
-    try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
+      const resumeIfLocked = () => {
+        setIsSpeaking(false);
+        if (isLockedRef.current) {
+          void startListening(true);
+        }
+      };
 
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        setLastAudioUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
         });
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.onplay = () => setIsSpeaking(true);
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => setIsSpeaking(false);
-        await audio.play();
+
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          setLastAudioUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return url;
+          });
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          audio.onplay = () => setIsSpeaking(true);
+          audio.onended = resumeIfLocked;
+          audio.onerror = resumeIfLocked;
+          await audio.play();
+          return;
+        }
+      } catch {
+        // Fall back to browser speechSynthesis
+      }
+
+      if (!("speechSynthesis" in window)) {
+        resumeIfLocked();
         return;
       }
-    } catch {
-      // Fall back to browser speechSynthesis
-    }
-
-    if (!("speechSynthesis" in window)) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1;
-    utterance.pitch = 1;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
-  }, []);
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = resumeIfLocked;
+      utterance.onerror = resumeIfLocked;
+      window.speechSynthesis.speak(utterance);
+    },
+    [startListening]
+  );
 
   return {
     supported,

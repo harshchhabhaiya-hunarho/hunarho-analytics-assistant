@@ -180,6 +180,16 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    const val = voiceSessionActive || historyOpen ? "hidden" : "";
+    document.documentElement.style.overflow = val;
+    document.body.style.overflow = val;
+    return () => {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+    };
+  }, [voiceSessionActive, historyOpen]);
+
   const toggleTheme = () => {
     const next = !darkMode;
     setDarkMode(next);
@@ -232,7 +242,11 @@ export default function Home() {
         const res = await fetch("/api/analytics", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: trimmed, site: selectedSite }),
+          body: JSON.stringify({
+            query: trimmed,
+            site: selectedSite,
+            history: chatHistory.slice(0, 3).map(({ query, answer }) => ({ query, answer })),
+          }),
         });
         const data = await res.json();
         if (data.answer) {
@@ -599,15 +613,19 @@ export default function Home() {
                 Live 30m
               </span>
             </div>
-            <div className="my-4">
-              <p className="text-5xl font-semibold tracking-tight tabular-nums">
-                {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                {snapshot?.siteName ?? "Hunarho"} • Real-time
-              </p>
+            <div className="mt-3 flex items-end justify-between gap-4 lg:my-4 lg:block">
+              <div>
+                <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+                  {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
+                </p>
+                <p className="mt-1 text-xs text-text-muted">
+                  {snapshot?.siteName ?? "Hunarho"} • Real-time
+                </p>
+              </div>
+              <div className="shrink-0 lg:mt-4">
+                <Sparkline values={historySeries.activeUsers} height={38} />
+              </div>
             </div>
-            <Sparkline values={historySeries.activeUsers} height={38} />
           </div>
 
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
@@ -811,72 +829,74 @@ export default function Home() {
 
       {/* Gemini Live Full-Screen Voice Chat Overlay */}
       {voiceSessionActive && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex flex-col justify-between bg-bg-primary/95 text-text-primary backdrop-blur-xl dark:bg-[#080910]/95 dark:text-white">
-          {/* Bottom Ambient Blue Glow */}
-          <div
-            className={`animate-gemini-glow pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-brand-primary/35 via-[#1d4ed8]/20 to-transparent blur-2xl transition-opacity duration-500 dark:from-[#1d4ed8]/65 dark:via-[#36348E]/40 ${isListening || isSpeaking ? "opacity-100" : "opacity-60"
-              }`}
-          />
+        <div className="animate-fade-in fixed inset-0 z-50 overflow-hidden">
+          <AuroraBackground className="h-full min-h-0 w-full justify-between overflow-hidden">
+            {/* Bottom Ambient Blue Glow */}
+            <div
+              className={`animate-gemini-glow pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-brand-primary/35 via-[#1d4ed8]/20 to-transparent blur-2xl transition-opacity duration-500 dark:from-[#1d4ed8]/65 dark:via-[#36348E]/40 ${isListening || isSpeaking ? "opacity-100" : "opacity-60"
+                }`}
+            />
 
-          {/* Top Live Header */}
-          <div className="relative z-10 flex items-center justify-center pt-6">
-            <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
-              <Sparkles className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${isListening ? "animate-pulse" : ""}`} />
-              {isListening ? "Live • Listening..." : isSpeaking ? "Live • Speaking..." : loading ? "Live • Thinking..." : "Live"}
-            </span>
-          </div>
+            {/* Top Live Header */}
+            <div className="relative z-10 flex items-center justify-center pt-6">
+              <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
+                <Sparkles className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${isListening ? "animate-pulse" : ""}`} />
+                {isListening ? "Live • Listening..." : isSpeaking ? "Live • Speaking..." : loading ? "Live • Thinking..." : "Live"}
+              </span>
+            </div>
 
-          {/* Center Current Request & Response */}
-          <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-            {chatHistory.length === 0 ? (
-              <p className="text-base text-text-muted">
-                Speak your analytics question...
-              </p>
-            ) : (
-              <div key={chatHistory[0].id} className="animate-fade-up space-y-5">
-                <p className="text-sm font-medium text-text-muted">
-                  “{chatHistory[0].query}”
+            {/* Center Current Request & Response */}
+            <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+              {chatHistory.length === 0 ? (
+                <p className="text-base text-text-muted">
+                  Speak your analytics question...
                 </p>
-                <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
-                  {chatHistory[0].answer}
-                </p>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div key={chatHistory[0].id} className="animate-fade-up space-y-5">
+                  <p className="text-sm font-medium text-text-muted">
+                    “{chatHistory[0].query}”
+                  </p>
+                  <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
+                    {chatHistory[0].answer}
+                  </p>
+                </div>
+              )}
+            </div>
 
-          {/* Bottom Controls: Hold/Pause & End */}
-          <div className="relative z-10 flex items-center justify-center gap-8 pb-10 pt-4">
-            <button
-              type="button"
-              onClick={() => {
-                if (isListening) {
+            {/* Bottom Controls: Hold/Pause & End */}
+            <div className="relative z-10 flex items-center justify-center gap-8 pb-10 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isListening) {
+                    stopListening();
+                  } else {
+                    startListening(true);
+                  }
+                }}
+                className="flex flex-col items-center gap-2 cursor-pointer group"
+              >
+                <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
+                  {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+                </span>
+                <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   stopListening();
-                } else {
-                  startListening(true);
-                }
-              }}
-              className="flex flex-col items-center gap-2 cursor-pointer group"
-            >
-              <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
-                {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-              </span>
-              <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                stopListening();
-                setVoiceSessionActive(false);
-              }}
-              className="flex flex-col items-center gap-2 cursor-pointer group"
-            >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
-                <X className="h-6 w-6" />
-              </span>
-              <span className="text-xs text-text-muted">End</span>
-            </button>
-          </div>
+                  setVoiceSessionActive(false);
+                }}
+                className="flex flex-col items-center gap-2 cursor-pointer group"
+              >
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
+                  <X className="h-6 w-6" />
+                </span>
+                <span className="text-xs text-text-muted">End</span>
+              </button>
+            </div>
+          </AuroraBackground>
         </div>
       )}
 

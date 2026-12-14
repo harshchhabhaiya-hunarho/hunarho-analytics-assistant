@@ -39,7 +39,7 @@ export function AuroraBackground({
           `}
         />
       </div>
-      <div className="relative z-10 flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">{children}</div>
+      <div className="relative z-10 flex w-full max-w-full flex-1 flex-col overflow-x-hidden">{children}</div>
     </div>
   );
 }

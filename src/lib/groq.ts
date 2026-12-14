@@ -2,7 +2,8 @@ import { AnalyticsSnapshot } from "./ga4";
 
 export async function askGroqAnalytics(
   query: string,
-  snapshot: AnalyticsSnapshot
+  snapshot: AnalyticsSnapshot,
+  history: Array<{ query: string; answer: string }> = []
 ): Promise<string | null> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
@@ -12,6 +13,14 @@ Answer the user's question in 1-2 clear, natural spoken sentences using ONLY the
 Do not invent numbers. If a metric is not in the data, say so briefly.`;
 
   const userPrompt = `Live GA4 Data:\n${JSON.stringify(snapshot, null, 2)}\n\nUser Question: "${query}"`;
+
+  const historyMessages = history
+    .slice(0, 3)
+    .reverse()
+    .flatMap((h) => [
+      { role: "user" as const, content: h.query },
+      { role: "assistant" as const, content: h.answer },
+    ]);
 
   try {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -24,6 +33,7 @@ Do not invent numbers. If a metric is not in the data, say so briefly.`;
         model: "llama-3.3-70b-versatile",
         messages: [
           { role: "system", content: systemPrompt },
+          ...historyMessages,
           { role: "user", content: userPrompt },
         ],
         temperature: 0.3,

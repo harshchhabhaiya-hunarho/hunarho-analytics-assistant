@@ -2,10 +2,20 @@ import { AnalyticsSnapshot } from "./ga4";
 
 export async function askGeminiAnalytics(
   query: string,
-  snapshot: AnalyticsSnapshot
+  snapshot: AnalyticsSnapshot,
+  history: Array<{ query: string; answer: string }> = []
 ): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
+
+  const historyText =
+    history.length > 0
+      ? `\nRecent Conversation:\n${history
+          .slice(0, 3)
+          .reverse()
+          .map((h) => `User: ${h.query}\nAssistant: ${h.answer}`)
+          .join("\n")}\n`
+      : "";
 
   const prompt = `You are Hunarho Analytics AI, a helpful voice assistant for website analytics.
 Answer the user's question in 1-2 clear, natural spoken sentences using ONLY the live GA4 data below.
@@ -13,7 +23,7 @@ Do not invent numbers. If a metric is not in the data, say so briefly.
 
 Live GA4 Data:
 ${JSON.stringify(snapshot, null, 2)}
-
+${historyText}
 User Question: "${query}"`;
 
   try {

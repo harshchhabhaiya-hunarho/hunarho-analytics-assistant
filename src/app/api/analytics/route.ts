@@ -29,12 +29,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { query?: string; site?: string };
+    const body = (await req.json()) as {
+      query?: string;
+      site?: string;
+      history?: Array<{ query: string; answer: string }>;
+    };
     const query = body.query?.trim() || "How many people are active right now?";
+    const history = Array.isArray(body.history) ? body.history : [];
 
     const snapshot = await fetchAnalyticsSnapshot(body.site);
 
-    const groqAnswer = await askGroqAnalytics(query, snapshot);
+    const groqAnswer = await askGroqAnalytics(query, snapshot, history);
     if (groqAnswer) {
       void createChatRecord({ query, answer: groqAnswer, intent: "groq_ai", mode: "groq" });
       return NextResponse.json({
@@ -46,7 +51,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const geminiAnswer = await askGeminiAnalytics(query, snapshot);
+    const geminiAnswer = await askGeminiAnalytics(query, snapshot, history);
     if (geminiAnswer) {
       void createChatRecord({ query, answer: geminiAnswer, intent: "gemini_ai", mode: "gemini" });
       return NextResponse.json({

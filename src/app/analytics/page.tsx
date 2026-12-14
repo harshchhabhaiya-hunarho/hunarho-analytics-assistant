@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Database, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Database, Globe, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
+import { AuroraBackground } from "@/components/ui/aurora-background";
 
 interface HistoryRecord extends AnalyticsSnapshot {
   _id?: string;
@@ -15,8 +16,10 @@ export default function DetailedAnalyticsPage() {
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [recording, setRecording] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
+    setRefreshing(true);
     try {
       const [snapRes, histRes] = await Promise.all([
         fetch(`/api/analytics?site=${encodeURIComponent(selectedSite)}`),
@@ -31,6 +34,8 @@ export default function DetailedAnalyticsPage() {
       }
     } catch (err) {
       console.error("Failed to load detailed analytics:", err);
+    } finally {
+      setRefreshing(false);
     }
   }, [selectedSite]);
 
@@ -56,28 +61,37 @@ export default function DetailedAnalyticsPage() {
     await loadData();
   };
 
-  return (
-    <div className="relative min-h-screen bg-bg-primary text-text-primary">
-      <div className="animate-gemini-glow pointer-events-none fixed inset-x-0 bottom-0 h-80 bg-gradient-to-t from-brand-primary/18 via-[#1d4ed8]/10 to-transparent blur-3xl dark:from-brand-primary/30" />
+  const maxPages = Math.max(...(snapshot?.topPages.map((x) => x.activeUsers) ?? [1]), 1);
+  const maxCountries = Math.max(...(snapshot?.topCountries.map((x) => x.activeUsers) ?? [1]), 1);
+  const maxSources = Math.max(...(snapshot?.topSources.map((x) => x.sessions) ?? [1]), 1);
+  const totalDevices = Math.max(
+    (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
+    1
+  );
 
-      <header className="glass-panel sticky top-0 z-20 border-b border-border-subtle">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+  return (
+    <AuroraBackground className="overflow-x-hidden">
+      {/* Floating Command Header */}
+      <header className="sticky top-3 z-20 px-3 sm:px-6">
+        <div className="glass-panel mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3 py-1.5 text-xs font-semibold hover:border-brand-primary transition"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary transition sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Command Centre
+              <span className="hidden sm:inline">Command Centre</span>
+              <span className="sm:hidden">Back</span>
             </Link>
-            <h1 className="text-base font-semibold sm:text-lg">Detailed Analytics</h1>
+            <h1 className="truncate text-sm font-semibold sm:text-base">Detailed Analytics</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <select
               value={selectedSite}
               onChange={(e) => setSelectedSite(e.target.value)}
-              className="rounded-xl border border-border-subtle bg-bg-primary px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-brand-primary cursor-pointer"
+              aria-label="Select website"
+              className="rounded-xl border border-border-subtle bg-bg-primary/90 px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-brand-primary cursor-pointer"
             >
               <option value="all">All Websites</option>
               <option value="hunarho">Hunarho</option>
@@ -91,51 +105,124 @@ export default function DetailedAnalyticsPage() {
 
             <button
               onClick={loadData}
-              className="rounded-xl border border-border-subtle bg-bg-surface p-2 text-text-muted hover:text-text-primary transition cursor-pointer"
+              className="rounded-xl border border-border-subtle bg-bg-surface/80 p-2 text-text-muted hover:text-text-primary transition cursor-pointer"
               title="Refresh"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        {/* Live Summary */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Active Users
-            </span>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
+      <main className="relative z-10 mx-auto w-full max-w-6xl space-y-6 px-3 py-6 sm:px-6 sm:py-8">
+        {/* Status & Freshness Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+          <span className="inline-flex items-center gap-2 font-semibold text-text-primary">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                snapshot?.isDemo ? "bg-brand-highlight" : "bg-status-live animate-pulse"
+              }`}
+            />
+            {snapshot?.siteName ?? "All Websites"} • {snapshot?.isDemo ? "Demo Data" : "GA4 Live"}
+          </span>
+          <span>
+            Updated:{" "}
+            {snapshot?.updatedAt ? new Date(snapshot.updatedAt).toLocaleTimeString() : "—"}
+          </span>
+        </div>
+
+        {/* KPI Summary */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          <div className="glass-panel rounded-2xl border border-status-live/30 p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                Active Users
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-status-live/15 px-2 py-0.5 text-[10px] font-semibold text-status-live">
+                <span className="h-1.5 w-1.5 rounded-full bg-status-live animate-pulse" />
+                Live
+              </span>
+            </div>
+            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {snapshot?.activeUsers?.toLocaleString() ?? "—"}
             </p>
           </div>
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Today&apos;s Visitors
-            </span>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                Today&apos;s Visitors
+              </span>
+              <span className="text-[10px] text-text-muted">Unique</span>
+            </div>
+            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {snapshot?.todayVisitors?.toLocaleString() ?? "—"}
             </p>
           </div>
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Today&apos;s Pageviews
-            </span>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
+
+          <div className="glass-panel rounded-2xl border border-border-subtle p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                Pageviews
+              </span>
+              <span className="text-[10px] text-text-muted">Views</span>
+            </div>
+            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {snapshot?.todayPageViews?.toLocaleString() ?? "—"}
             </p>
           </div>
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Stored Snapshots
-            </span>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">{history.length}</p>
+
+          <div className="glass-panel rounded-2xl border border-brand-primary/30 p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                Pages / Visitor
+              </span>
+              <span className="text-[10px] font-semibold text-brand-primary dark:text-brand-highlight">
+                Engagement
+              </span>
+            </div>
+            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+              {snapshot && snapshot.todayVisitors > 0
+                ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
+                : "—"}
+            </p>
           </div>
         </section>
 
-        {/* Detailed Breakdowns: Pages, Countries, Sources, Devices */}
+        {/* Websites Overview (when All Websites selected) */}
+        {selectedSite === "all" && snapshot?.siteBreakdown && (
+          <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
+                <Globe className="h-4 w-4 text-status-live" />
+                Websites Overview
+              </h2>
+              <span className="text-xs text-text-muted">Click a site to filter</span>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {snapshot.siteBreakdown.map((site) => (
+                <button
+                  key={site.id}
+                  type="button"
+                  onClick={() => setSelectedSite(site.id)}
+                  className="rounded-xl border border-border-subtle bg-bg-primary/70 p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">{site.name}</span>
+                    <span className="shrink-0 text-xs font-semibold text-status-live">
+                      {site.activeUsers} live
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {site.todayVisitors.toLocaleString()} today
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Detailed Breakdowns */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="glass-panel rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
@@ -146,8 +233,7 @@ export default function DetailedAnalyticsPage() {
             </div>
             <div className="mt-4 space-y-3">
               {(snapshot?.topPages ?? []).map((p) => {
-                const max = Math.max(...(snapshot?.topPages.map((x) => x.activeUsers) ?? [1]), 1);
-                const pct = Math.round((p.activeUsers / max) * 100);
+                const pct = Math.round((p.activeUsers / maxPages) * 100);
                 return (
                   <div key={p.page} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -172,8 +258,7 @@ export default function DetailedAnalyticsPage() {
             </div>
             <div className="mt-4 space-y-3">
               {(snapshot?.topCountries ?? []).map((c) => {
-                const max = Math.max(...(snapshot?.topCountries.map((x) => x.activeUsers) ?? [1]), 1);
-                const pct = Math.round((c.activeUsers / max) * 100);
+                const pct = Math.round((c.activeUsers / maxCountries) * 100);
                 return (
                   <div key={c.country} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -198,8 +283,7 @@ export default function DetailedAnalyticsPage() {
             </div>
             <div className="mt-4 space-y-3">
               {(snapshot?.topSources ?? []).map((s) => {
-                const max = Math.max(...(snapshot?.topSources.map((x) => x.sessions) ?? [1]), 1);
-                const pct = Math.round((s.sessions / max) * 100);
+                const pct = Math.round((s.sessions / maxSources) * 100);
                 return (
                   <div key={s.source} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -224,11 +308,7 @@ export default function DetailedAnalyticsPage() {
             </div>
             <div className="mt-4 space-y-3">
               {(snapshot?.devices ?? []).map((d) => {
-                const total = Math.max(
-                  (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
-                  1
-                );
-                const pct = Math.round((d.activeUsers / total) * 100);
+                const pct = Math.round((d.activeUsers / totalDevices) * 100);
                 return (
                   <div key={d.device} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -310,6 +390,6 @@ export default function DetailedAnalyticsPage() {
           </div>
         </section>
       </main>
-    </div>
+    </AuroraBackground>
   );
 }
