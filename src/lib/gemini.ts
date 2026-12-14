@@ -12,8 +12,7 @@ export async function askGeminiAnalytics(
   const historyText =
     history.length > 0
       ? `\nRecent Conversation:\n${history
-          .slice(0, 3)
-          .reverse()
+          .slice(-5)
           .map((h) => `User: ${h.query}\nAssistant: ${h.answer}`)
           .join("\n")}\n`
       : "";

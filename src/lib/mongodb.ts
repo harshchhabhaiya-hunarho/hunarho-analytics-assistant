@@ -140,6 +140,17 @@ export async function listChatRecords(limit = 50): Promise<ChatDoc[]> {
   }
 }
 
+export async function listChatsBySession(sessionId: string): Promise<ChatDoc[]> {
+  try {
+    const col = await getChatsCollection();
+    if (!col) return [];
+    return col.find({ sessionId }).sort({ createdAt: 1 }).toArray();
+  } catch (err) {
+    console.error("MongoDB listChatsBySession error:", err);
+    return [];
+  }
+}
+
 export async function updateChatRecord(
   id: string,
   updates: Partial<Pick<ChatDoc, "query" | "answer">>

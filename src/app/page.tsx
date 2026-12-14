@@ -33,12 +33,15 @@ import { AuroraBackground } from "@/components/ui/aurora-background";
 import { WorldHeatMap } from "../components/WorldHeatmap";
 import { DateRangePicker } from "../components/DateRangePicker";
 import { AnalyticsTrendChart } from "../components/AnalyticsTrendChart";
+import { DevicePieCard } from "../components/DevicePieCard";
 
 interface ChatEntry {
   id: string;
+  sessionId?: string;
   query: string;
   answer: string;
   timestamp: string;
+  count?: number;
 }
 
 interface SiteOption {
@@ -120,8 +123,8 @@ export default function Home() {
   const router = useRouter();
   const [darkMode, setDarkMode] = useState(false);
   const [sites, setSites] = useState<SiteOption[]>([]);
-  const [selectedSite, setSelectedSite] = useState("hunarho");
-  const [datePreset, setDatePreset] = useState<DatePreset>("today");
+  const [selectedSite, setSelectedSite] = useState("avgc-hunarho");
+  const [datePreset, setDatePreset] = useState<DatePreset>("last_7_days");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
@@ -192,13 +195,61 @@ export default function Home() {
           setChatHistory(parsed);
           setLastQuery(parsed[0].query);
           setAssistantAnswer(parsed[0].answer);
-          return;
         }
       }
     } catch {
       // Ignore malformed localStorage data
     }
   }, []);
+
+  useEffect(() => {
+    fetch("/api/chats?limit=100")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            chats?: Array<{
+              _id?: string;
+              sessionId?: string;
+              query: string;
+              answer: string;
+              createdAt?: string;
+            }>;
+          } | null
+        ) => {
+          if (!data?.chats || data.chats.length === 0) return;
+          const grouped = new Map<string, ChatEntry>();
+          for (const c of data.chats) {
+            const sid = c.sessionId || c._id || `${c.query}-${c.createdAt}`;
+            const existing = grouped.get(sid);
+            const ts = c.createdAt
+              ? new Date(c.createdAt).toLocaleString([], {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "";
+            if (!existing) {
+              grouped.set(sid, {
+                id: c._id ?? sid,
+                sessionId: c.sessionId,
+                query: c.query,
+                answer: c.answer,
+                timestamp: ts,
+                count: 1,
+              });
+            } else {
+              existing.count = (existing.count ?? 1) + 1;
+              existing.query = c.query;
+              existing.timestamp = ts || existing.timestamp;
+            }
+          }
+          setChatHistory(Array.from(grouped.values()));
+        }
+      )
+      .catch(() => {});
+  }, [historyOpen]);
 
   useEffect(() => {
     if (!filtersLoadedRef.current) return;
@@ -746,13 +797,20 @@ export default function Home() {
           </div>
         </section>
 
-        {/* GA4-Style Interactive Trend Chart Card */}
-        <AnalyticsTrendChart
-          data={snapshot?.dailyTrend ?? []}
-          totalVisitors={snapshot?.todayVisitors ?? 0}
-          totalPageViews={snapshot?.todayPageViews ?? 0}
-          rangeLabel={DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Today"}
-        />
+        {/* Active Users by Device Pie Card + GA4-Style Interactive Trend Chart */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <DevicePieCard
+            devices={snapshot?.devices ?? []}
+            rangeLabel={DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Last 7 days"}
+          />
+          <AnalyticsTrendChart
+            className="flex flex-col justify-between lg:col-span-2"
+            data={snapshot?.dailyTrend ?? []}
+            totalVisitors={snapshot?.todayVisitors ?? 0}
+            totalPageViews={snapshot?.todayPageViews ?? 0}
+            rangeLabel={DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Last 7 days"}
+          />
+        </section>
 
         {/* Website Breakdown (shown when All Websites is selected) */}
         {selectedSite === "all" && snapshot?.siteBreakdown && (
@@ -831,6 +889,12 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+              <Link
+                href="/countries"
+                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+              >
+                View countries →
+              </Link>
             </div>
           </div>
 
@@ -866,6 +930,12 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+              <Link
+                href="/pages"
+                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+              >
+                View pages →
+              </Link>
             </div>
           </div>
 
@@ -958,6 +1028,12 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+              <Link
+                href="/traffic"
+                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+              >
+                View traffic →
+              </Link>
             </div>
           </div>
 
@@ -992,47 +1068,15 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
+              <Link
+                href="/sources"
+                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+              >
+                View sources →
+              </Link>
             </div>
           </div>
 
-          {/* Active Devices */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Active users by Device</h3>
-                <span className="h-2 w-2 rounded-full bg-brand-highlight" />
-              </div>
-              <div className="mt-4 flex items-center justify-between border-b border-border-subtle pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                <span>Device</span>
-                <span>Users</span>
-              </div>
-              <div className="mt-3 space-y-3">
-                {(snapshot?.devices ?? []).map((d, idx) => {
-                  const totalDevices = Math.max(
-                    (snapshot?.devices ?? []).reduce((acc, cur) => acc + cur.activeUsers, 0),
-                    1
-                  );
-                  const pct = Math.round((d.activeUsers / totalDevices) * 100);
-                  return (
-                    <div key={`${d.device}-${idx}`} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="capitalize">{d.device}</span>
-                        <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
-                          {d.activeUsers} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
-                        <div className="h-full rounded-full bg-brand-highlight transition-all" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
-              <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
-            </div>
-          </div>
         </section>
       </main>
 
@@ -1155,19 +1199,34 @@ export default function Home() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      setLastQuery(item.query);
-                      setAssistantAnswer(item.answer);
                       setHistoryOpen(false);
+                      if (item.sessionId) {
+                        router.push(`/chat?sessionId=${encodeURIComponent(item.sessionId)}`);
+                      } else {
+                        router.push(
+                          `/chat?q=${encodeURIComponent(item.query)}&site=${encodeURIComponent(
+                            selectedSite
+                          )}&preset=${encodeURIComponent(datePreset)}`
+                        );
+                      }
                     }}
                     className="w-full rounded-2xl border border-border-subtle bg-bg-primary p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
-                      <span className="truncate">You: {item.query}</span>
+                      <span className="truncate">
+                        {item.sessionId?.startsWith("live_") ? "🎙 " : ""}
+                        {item.query}
+                      </span>
                       <span className="shrink-0 font-normal text-text-muted">{item.timestamp}</span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-text-primary">
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-text-primary">
                       {item.answer}
                     </p>
+                    {item.count && item.count > 1 && (
+                      <span className="mt-2 inline-block rounded-full bg-brand-primary/15 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-highlight">
+                        {item.count} messages in session →
+                      </span>
+                    )}
                   </button>
                 ))
               )}

@@ -4,11 +4,17 @@ import {
   createChatRecord,
   deleteChatRecord,
   listChatRecords,
+  listChatsBySession,
   updateChatRecord,
 } from "@/lib/mongodb";
 
 export async function GET(req: NextRequest) {
   try {
+    const sessionId = req.nextUrl.searchParams.get("sessionId");
+    if (sessionId) {
+      const chats = await listChatsBySession(sessionId);
+      return NextResponse.json({ chats });
+    }
     const limit = Number(req.nextUrl.searchParams.get("limit") ?? 50);
     const chats = await listChatRecords(Math.min(Math.max(limit, 1), 200));
     return NextResponse.json({ chats });

@@ -16,8 +16,7 @@ Do not invent numbers. If a metric is not in the data, say so briefly.`;
   const userPrompt = `Selected Date Range: ${dateRangeLabel}\nLive GA4 Data (already filtered for ${dateRangeLabel}):\n${JSON.stringify(snapshot, null, 2)}\n\nUser Question: "${query}"`;
 
   const historyMessages = history
-    .slice(0, 3)
-    .reverse()
+    .slice(-5)
     .flatMap((h) => [
       { role: "user" as const, content: h.query },
       { role: "assistant" as const, content: h.answer },

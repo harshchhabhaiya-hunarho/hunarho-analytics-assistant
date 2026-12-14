@@ -96,7 +96,38 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
     };
   }
 
-  // 4. Devices (mobile vs desktop)
+  // 6. Browsers & Operating Systems
+  if (q.includes("browser") || q.includes("chrome") || q.includes("safari")) {
+    const browsers = data.topBrowsers ?? [];
+    if (browsers.length === 0) {
+      return { intent: "browsers", answer: "No browser data is available for this period." };
+    }
+    const summary = browsers
+      .slice(0, 3)
+      .map((b) => `${b.browser} with ${b.activeUsers}`)
+      .join(", ");
+    return {
+      intent: "browsers",
+      answer: `Top browsers are ${summary}.`,
+    };
+  }
+
+  if (q.includes("operating system") || q.includes("windows") || q.includes("android") || q.includes("ios") || q.includes("mac")) {
+    const osList = data.topOS ?? [];
+    if (osList.length === 0) {
+      return { intent: "os", answer: "No operating system data is available for this period." };
+    }
+    const summary = osList
+      .slice(0, 3)
+      .map((o) => `${o.os} with ${o.activeUsers}`)
+      .join(", ");
+    return {
+      intent: "os",
+      answer: `Top operating systems are ${summary}.`,
+    };
+  }
+
+  // 7. Devices (mobile vs desktop)
   if (q.includes("device") || q.includes("mobile") || q.includes("desktop")) {
     if (data.devices.length === 0) {
       return { intent: "devices", answer: "No device breakdown is available right now." };

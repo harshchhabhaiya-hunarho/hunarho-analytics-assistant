@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from "lucide-react";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { DATE_PRESETS, type DatePreset } from "@/lib/dateRange";
+import { downloadCsv } from "@/lib/exportCsv";
+import { EngagementBadge, ShareCell } from "@/components/ReportTableHelpers";
+import { GlassSelect } from "@/components/GlassSelect";
 import type { CityDailySeries, CityDetailRow } from "@/app/api/analytics/cities/route";
 
 const LINE_COLORS = ["#5b59c7", "#38a176", "#ffc53a", "#ec4899", "#38bdf8"];
@@ -24,7 +27,7 @@ function fmtDate(yyyymmdd: string): string {
 export default function CitiesReportPage() {
   const [selectedSite, setSelectedSite] = useState("avgc-hunarho");
   const [sites, setSites] = useState<Array<{ id: string; name: string }>>([]);
-  const [datePreset, setDatePreset] = useState<DatePreset>("last_28_days");
+  const [datePreset, setDatePreset] = useState<DatePreset>("last_7_days");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [rows, setRows] = useState<CityDetailRow[]>([]);
@@ -162,18 +165,15 @@ export default function CitiesReportPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {sites.length > 0 && (
-              <select
+              <GlassSelect
                 value={selectedSite}
-                onChange={(e) => setSelectedSite(e.target.value)}
-                className="rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-brand-primary cursor-pointer"
-              >
-                <option value="all">All Websites</option>
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedSite}
+                ariaLabel="Select website"
+                options={[
+                  { value: "all", label: "All Websites" },
+                  ...sites.map((s) => ({ value: s.id, label: s.name })),
+                ]}
+              />
             )}
 
             <DateRangePicker
@@ -371,22 +371,56 @@ export default function CitiesReportPage() {
               />
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-text-muted">
-              <label className="flex items-center gap-1.5">
-                Rows:
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => {
-                    setRowsPerPage(Number(e.target.value));
+            <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `cities-${selectedSite}-${datePreset}.csv`,
+                    [
+                      "City",
+                      "Country",
+                      "Active Users",
+                      "New Users",
+                      "Engaged Sessions",
+                      "Engagement Rate (%)",
+                      "Avg Engagement Time (s)",
+                      "Event Count",
+                    ],
+                    filtered.map((r) => [
+                      r.city,
+                      r.country,
+                      r.activeUsers,
+                      r.newUsers,
+                      r.engagedSessions,
+                      (r.engagementRate * 100).toFixed(2),
+                      r.avgEngagementSeconds,
+                      r.eventCount,
+                    ])
+                  )
+                }
+                disabled={filtered.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary disabled:opacity-40 transition cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+              <div className="flex items-center gap-1.5">
+                <span>Rows:</span>
+                <GlassSelect
+                  value={String(rowsPerPage)}
+                  onChange={(v) => {
+                    setRowsPerPage(Number(v));
                     setPage(1);
                   }}
-                  className="rounded-lg border border-border-subtle bg-bg-primary px-2 py-1 text-xs font-semibold text-text-primary outline-none"
-                >
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                </select>
-              </label>
+                  ariaLabel="Rows per page"
+                  options={[
+                    { value: "10", label: "10" },
+                    { value: "25", label: "25" },
+                    { value: "50", label: "50" },
+                  ]}
+                />
+              </div>
 
               <span>
                 {filtered.length === 0
@@ -418,75 +452,78 @@ export default function CitiesReportPage() {
             </div>
           </div>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-border-subtle text-[11px] uppercase tracking-wider text-text-muted">
-                  <th className="py-2.5 pr-4">City</th>
-                  <th className="py-2.5 pr-4 text-right">Active users</th>
-                  <th className="py-2.5 pr-4 text-right">New users</th>
-                  <th className="py-2.5 pr-4 text-right">Engaged sessions</th>
-                  <th className="py-2.5 pr-4 text-right">Engagement rate</th>
-                  <th className="py-2.5 pr-4 text-right">Avg. engagement time</th>
-                  <th className="py-2.5 text-right">Event count</th>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-border-subtle">
+            <table className="w-full min-w-[740px] text-left text-xs">
+              <thead className="bg-bg-primary/60">
+                <tr className="border-b border-border-subtle text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                  <th className="py-3 pl-4 pr-2 w-10">#</th>
+                  <th className="py-3 pr-4">City</th>
+                  <th className="py-3 px-3 text-right">Active users</th>
+                  <th className="py-3 px-3 text-right">New users</th>
+                  <th className="py-3 px-3 text-right">Engaged sessions</th>
+                  <th className="py-3 px-3 text-right">Engagement rate</th>
+                  <th className="py-3 px-3 text-right">Avg. engagement</th>
+                  <th className="py-3 pl-3 pr-4 text-right">Event count</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
-                {/* Summary Totals Row */}
-                <tr className="bg-bg-primary/40 font-semibold">
+                <tr className="bg-brand-primary/10 font-semibold">
+                  <td className="py-3 pl-4 pr-2 text-text-muted">—</td>
                   <td className="py-3 pr-4">Total ({rows.length} cities)</td>
-                  <td className="py-3 pr-4 text-right tabular-nums">
+                  <td className="py-3 px-3 text-right tabular-nums">
                     {totals.activeUsers.toLocaleString()}
                   </td>
-                  <td className="py-3 pr-4 text-right tabular-nums">
+                  <td className="py-3 px-3 text-right tabular-nums">
                     {totals.newUsers.toLocaleString()}
                   </td>
-                  <td className="py-3 pr-4 text-right tabular-nums">
+                  <td className="py-3 px-3 text-right tabular-nums">
                     {totals.engagedSessions.toLocaleString()}
                   </td>
-                  <td className="py-3 pr-4 text-right tabular-nums">
+                  <td className="py-3 px-3 text-right tabular-nums">
                     {totals.avgEngRate.toFixed(2)}%
                   </td>
-                  <td className="py-3 pr-4 text-right tabular-nums">{totals.avgSec}s</td>
-                  <td className="py-3 text-right tabular-nums">
+                  <td className="py-3 px-3 text-right tabular-nums">{totals.avgSec}s</td>
+                  <td className="py-3 pl-3 pr-4 text-right tabular-nums">
                     {totals.eventCount.toLocaleString()}
                   </td>
                 </tr>
 
-                {pagedRows.map((row, idx) => {
-                  const userShare =
-                    totals.activeUsers > 0
-                      ? ((row.activeUsers / totals.activeUsers) * 100).toFixed(2)
-                      : "0.00";
-                  const eventShare =
-                    totals.eventCount > 0
-                      ? ((row.eventCount / totals.eventCount) * 100).toFixed(2)
-                      : "0.00";
-                  return (
-                    <tr key={`${row.city}-${row.country}-${idx}`} className="hover:bg-bg-primary/40">
-                      <td className="py-2.5 pr-4">
-                        <span className="font-semibold text-text-primary">{row.city}</span>
-                        <span className="ml-1.5 text-[11px] text-text-muted">({row.country})</span>
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {row.activeUsers}{" "}
-                        <span className="text-text-muted">({userShare}%)</span>
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{row.newUsers}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{row.engagedSessions}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {(row.engagementRate * 100).toFixed(2)}%
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {row.avgEngagementSeconds}s
-                      </td>
-                      <td className="py-2.5 text-right tabular-nums">
-                        {row.eventCount}{" "}
-                        <span className="text-text-muted">({eventShare}%)</span>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {pagedRows.map((row, idx) => (
+                  <tr
+                    key={`${row.city}-${row.country}-${idx}`}
+                    className="hover:bg-bg-accent-soft/20 transition-colors"
+                  >
+                    <td className="py-3 pl-4 pr-2 text-[11px] text-text-muted tabular-nums">
+                      {(page - 1) * rowsPerPage + idx + 1}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span className="font-semibold text-text-primary">{row.city}</span>
+                      <span className="ml-1.5 text-[11px] text-text-muted">({row.country})</span>
+                    </td>
+                    <td className="py-3 px-3 text-right">
+                      <ShareCell
+                        value={row.activeUsers}
+                        total={totals.activeUsers}
+                        accentClass="bg-status-live"
+                      />
+                    </td>
+                    <td className="py-3 px-3 text-right tabular-nums">{row.newUsers}</td>
+                    <td className="py-3 px-3 text-right tabular-nums">{row.engagedSessions}</td>
+                    <td className="py-3 px-3 text-right">
+                      <EngagementBadge rate={row.engagementRate} />
+                    </td>
+                    <td className="py-3 px-3 text-right tabular-nums text-text-muted">
+                      {row.avgEngagementSeconds}s
+                    </td>
+                    <td className="py-3 pl-3 pr-4 text-right">
+                      <ShareCell
+                        value={row.eventCount}
+                        total={totals.eventCount}
+                        accentClass="bg-brand-primary"
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

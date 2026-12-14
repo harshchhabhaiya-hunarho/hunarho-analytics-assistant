@@ -8,6 +8,7 @@ interface AnalyticsTrendChartProps {
   totalVisitors: number;
   totalPageViews: number;
   rangeLabel: string;
+  className?: string;
 }
 
 function formatGaDate(yyyymmdd: string): string {
@@ -26,6 +27,7 @@ export function AnalyticsTrendChart({
   totalVisitors,
   totalPageViews,
   rangeLabel,
+  className = "",
 }: AnalyticsTrendChartProps) {
   const [metric, setMetric] = useState<"visitors" | "pageViews">("visitors");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -76,7 +78,7 @@ export function AnalyticsTrendChart({
       : null;
 
   return (
-    <section className="glass-panel rounded-2xl border border-border-subtle p-5 sm:p-6">
+    <section className={`glass-panel rounded-2xl border border-border-subtle p-5 sm:p-6 ${className}`}>
       {/* Top Metric Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-4">
         <div className="flex items-center gap-6">

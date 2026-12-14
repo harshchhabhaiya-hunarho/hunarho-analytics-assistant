@@ -18,6 +18,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
   const chunksRef = useRef<Blob[]>([]);
   const isLockedRef = useRef(false);
   const audioUnlockedRef = useRef(false);
+  const abortedRef = useRef(false);
   const onTranscriptRef = useRef(onTranscript);
 
   useEffect(() => {
@@ -57,7 +58,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
   };
 
   const transcribeAudio = async (blob: Blob) => {
-    if (blob.size < 1000) return;
+    if (blob.size < 1000 || abortedRef.current) return;
     try {
       const formData = new FormData();
       formData.append("audio", blob, "recording.webm");
@@ -65,12 +66,12 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
         method: "POST",
         body: formData,
       });
-      if (!res.ok) {
-        setError("Voice transcription failed. Please try again.");
+      if (!res.ok || abortedRef.current) {
+        if (!abortedRef.current) setError("Voice transcription failed. Please try again.");
         return;
       }
       const data = (await res.json()) as { text?: string };
-      if (data.text) {
+      if (data.text && !abortedRef.current) {
         onTranscriptRef.current(data.text);
       }
     } catch {
@@ -80,6 +81,7 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
 
   const startListening = useCallback(async (lock = false) => {
     setError(null);
+    abortedRef.current = false;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
 
     // Unlock mobile audio element once on user gesture for hands-free autoplay
@@ -121,7 +123,9 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
         chunksRef.current = [];
         stopStream();
         setIsListening(false);
-        void transcribeAudio(blob);
+        if (!abortedRef.current) {
+          void transcribeAudio(blob);
+        }
       };
 
       mediaRecorderRef.current = recorder;
@@ -180,28 +184,33 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
     }
   }, []);
 
-  const stopSpeaking = useCallback(() => {
+  const stopSpeaking = useCallback((abort = false) => {
+    if (abort) abortedRef.current = true;
     if (typeof window !== "undefined") {
       window.speechSynthesis?.cancel();
     }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
+      if (abort) audioRef.current.src = "";
     }
     setIsSpeaking(false);
   }, []);
 
-  const stopListening = useCallback(() => {
-    setIsLocked(false);
-    isLockedRef.current = false;
-    setIsListening(false);
-    stopSpeaking();
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-      mediaRecorderRef.current.stop();
-    } else {
-      stopStream();
-    }
-  }, [stopSpeaking]);
+  const stopListening = useCallback(
+    (abort = false) => {
+      setIsLocked(false);
+      isLockedRef.current = false;
+      setIsListening(false);
+      stopSpeaking(abort);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+        mediaRecorderRef.current.stop();
+      } else {
+        stopStream();
+      }
+    },
+    [stopSpeaking]
+  );
 
   const toggleLock = useCallback(() => {
     if (isLockedRef.current) {
@@ -213,13 +222,13 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
 
   const speak = useCallback(
     async (text: string) => {
-      if (typeof window === "undefined") return;
+      if (typeof window === "undefined" || abortedRef.current) return;
       window.speechSynthesis?.cancel();
       audioRef.current?.pause();
 
       const resumeIfLocked = () => {
         setIsSpeaking(false);
-        if (isLockedRef.current) {
+        if (isLockedRef.current && !abortedRef.current) {
           void startListening(true);
         }
       };
@@ -235,8 +244,11 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
         });
         clearTimeout(timeout);
 
+        if (abortedRef.current) return;
+
         if (res.ok) {
           const blob = await res.blob();
+          if (abortedRef.current) return;
           const url = URL.createObjectURL(blob);
           setLastAudioUrl((prev) => {
             if (prev) URL.revokeObjectURL(prev);
@@ -248,15 +260,16 @@ export function useVoiceAssistant(onTranscript: (text: string) => void) {
           audio.onplay = () => setIsSpeaking(true);
           audio.onended = resumeIfLocked;
           audio.onerror = resumeIfLocked;
-          await audio.play();
+          if (!abortedRef.current) {
+            await audio.play();
+          }
           return;
         }
       } catch {
         // Fall back to browser speechSynthesis
       }
 
-      if (!("speechSynthesis" in window)) {
-        resumeIfLocked();
+      if (abortedRef.current || !("speechSynthesis" in window)) {
         return;
       }
       const utterance = new SpeechSynthesisUtterance(text);

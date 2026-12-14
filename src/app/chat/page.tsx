@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Plus, Send, Sparkles, Volume2 } from "lucide-react";
+import { ArrowLeft, Mic, MicOff, Plus, Send, Sparkles, Volume2 } from "lucide-react";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 
@@ -16,16 +16,25 @@ interface Message {
 function ChatContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
+  const urlSessionId = searchParams.get("sessionId") ?? "";
   const site = searchParams.get("site") ?? "avgc-hunarho";
   const preset = searchParams.get("preset") ?? "today";
 
-  const [sessionId, setSessionId] = useState(() => `sess_${Date.now()}`);
+  const [sessionId, setSessionId] = useState(() => urlSessionId || `sess_${Date.now()}`);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const initialSentRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const { speak } = useVoiceAssistant(() => {});
+  const {
+    supported: voiceSupported,
+    isListening,
+    startListening,
+    stopListening,
+    speak,
+  } = useVoiceAssistant((transcript) => {
+    setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+  });
 
   const sendMessage = useCallback(
     async (text: string, currentMessages: Message[], activeSessionId: string) => {
@@ -66,11 +75,30 @@ function ChatContent() {
   );
 
   useEffect(() => {
+    if (urlSessionId) {
+      setSessionId(urlSessionId);
+      fetch(`/api/chats?sessionId=${encodeURIComponent(urlSessionId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { chats?: Array<{ _id?: string; query: string; answer: string }> } | null) => {
+          if (data?.chats && data.chats.length > 0) {
+            setMessages(
+              data.chats.map((c, idx) => ({
+                id: c._id ?? `${idx}`,
+                query: c.query,
+                answer: c.answer,
+              }))
+            );
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
     if (initialQuery && !initialSentRef.current) {
       initialSentRef.current = true;
       void sendMessage(initialQuery, [], sessionId);
     }
-  }, [initialQuery, sendMessage, sessionId]);
+  }, [urlSessionId, initialQuery, sendMessage, sessionId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -168,15 +196,39 @@ function ChatContent() {
 
         <form
           onSubmit={handleSubmit}
-          className="glass-panel sticky bottom-4 flex gap-2 rounded-2xl border border-border-subtle p-2.5 shadow-xl"
+          className="glass-panel sticky bottom-4 flex items-center gap-2 rounded-2xl border border-border-subtle p-2.5 shadow-xl"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask a question about your analytics..."
+            placeholder={
+              isListening ? "Listening... tap mic to stop" : "Ask a question about your analytics..."
+            }
             className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-base outline-none sm:text-sm"
           />
+          {voiceSupported && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isListening) {
+                  stopListening();
+                } else {
+                  void startListening(false);
+                }
+              }}
+              disabled={loading}
+              title={isListening ? "Stop dictation" : "Voice input"}
+              aria-label={isListening ? "Stop dictation" : "Voice input"}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition cursor-pointer ${
+                isListening
+                  ? "bg-brand-highlight text-[#414042] animate-pulse"
+                  : "border border-border-subtle bg-bg-surface/80 text-text-muted hover:border-brand-primary hover:text-text-primary"
+              } disabled:opacity-50`}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="submit"
             disabled={loading || !input.trim()}

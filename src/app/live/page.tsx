@@ -16,6 +16,12 @@ function LiveContent() {
   const [turns, setTurns] = useState<Array<{ id: string; query: string; answer: string }>>([]);
   const [loading, setLoading] = useState(false);
   const startedRef = useRef(false);
+  const endedRef = useRef(false);
+  const turnsRef = useRef(turns);
+
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
 
   const askLive = useCallback(
     async (text: string) => {
@@ -31,10 +37,11 @@ function LiveContent() {
             site,
             preset,
             sessionId,
-            history: turns.slice(-3).map(({ query, answer }) => ({ query, answer })),
+            history: turnsRef.current.slice(-5).map(({ query, answer }) => ({ query, answer })),
           }),
         });
         const data = (await res.json()) as { answer?: string };
+        if (endedRef.current) return;
         const answer = data.answer ?? "Sorry, I couldn't fetch that data.";
         setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer }]);
         void speak(answer);
@@ -60,7 +67,8 @@ function LiveContent() {
       void startListening(true);
     }
     return () => {
-      stopListening();
+      endedRef.current = true;
+      stopListening(true);
     };
   }, [startListening, stopListening]);
 
@@ -129,7 +137,8 @@ function LiveContent() {
         <button
           type="button"
           onClick={() => {
-            stopListening();
+            endedRef.current = true;
+            stopListening(true);
             router.push("/");
           }}
           className="flex flex-col items-center gap-2 cursor-pointer group"

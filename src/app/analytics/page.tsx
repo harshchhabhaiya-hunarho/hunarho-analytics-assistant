@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Database, Globe, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
 import { AuroraBackground } from "@/components/ui/aurora-background";
+import { GlassSelect } from "@/components/GlassSelect";
 
 interface HistoryRecord extends AnalyticsSnapshot {
   _id?: string;
@@ -92,21 +93,16 @@ export default function DetailedAnalyticsPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <select
+            <GlassSelect
               value={selectedSite}
-              onChange={(e) => setSelectedSite(e.target.value)}
-              aria-label="Select website"
-              className="rounded-xl border border-border-subtle bg-bg-primary/90 px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-brand-primary cursor-pointer"
-            >
-              <option value="all">All Websites</option>
-              <option value="hunarho">Hunarho</option>
-              <option value="avgclab">AVGC Lab</option>
-              <option value="site3">Website 3</option>
-              <option value="site4">Website 4</option>
-              <option value="site5">Website 5</option>
-              <option value="site6">Website 6</option>
-              <option value="site7">Website 7</option>
-            </select>
+              onChange={setSelectedSite}
+              ariaLabel="Select website"
+              options={[
+                { value: "all", label: "All Websites" },
+                { value: "avgc-hunarho", label: "AVGC Hunarho" },
+                { value: "hunarho", label: "Hunarho" },
+              ]}
+            />
 
             <button
               onClick={loadData}

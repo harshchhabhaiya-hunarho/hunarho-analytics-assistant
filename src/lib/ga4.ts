@@ -38,6 +38,16 @@ export interface DailyTrendPoint {
   pageViews: number;
 }
 
+export interface BrowserMetric {
+  browser: string;
+  activeUsers: number;
+}
+
+export interface OsMetric {
+  os: string;
+  activeUsers: number;
+}
+
 export interface SiteSummary {
   id: string;
   name: string;
@@ -58,15 +68,14 @@ export interface AnalyticsSnapshot {
   devices: DeviceMetric[];
   topCities?: CityMetric[];
   topChannels?: ChannelMetric[];
+  topBrowsers?: BrowserMetric[];
+  topOS?: OsMetric[];
   dailyTrend?: DailyTrendPoint[];
   siteBreakdown?: SiteSummary[];
   updatedAt: string;
 }
 
-function getClient(propertyId?: string): { client: BetaAnalyticsDataClient; propertyId: string } | null {
-  const resolvedPropertyId = propertyId?.trim();
-  if (!resolvedPropertyId) return null;
-
+export function getOAuthClient(): BetaAnalyticsDataClient | null {
   const oauthClientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim();
   const oauthClientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim();
   const oauthRefreshToken = process.env.GOOGLE_OAUTH_REFRESH_TOKEN?.trim();
@@ -77,10 +86,14 @@ function getClient(propertyId?: string): { client: BetaAnalyticsDataClient; prop
 
   const authClient = new OAuth2Client(oauthClientId, oauthClientSecret);
   authClient.setCredentials({ refresh_token: oauthRefreshToken });
-  return {
-    client: new BetaAnalyticsDataClient({ authClient }),
-    propertyId: resolvedPropertyId,
-  };
+  return new BetaAnalyticsDataClient({ authClient });
+}
+
+function getClient(propertyId?: string): { client: BetaAnalyticsDataClient; propertyId: string } | null {
+  const resolvedPropertyId = propertyId?.trim();
+  if (!resolvedPropertyId) return null;
+  const client = getOAuthClient();
+  return client ? { client, propertyId: resolvedPropertyId } : null;
 }
 
 const EMPTY_SNAPSHOT: Omit<AnalyticsSnapshot, "siteId" | "siteName"> = {
@@ -95,7 +108,7 @@ const EMPTY_SNAPSHOT: Omit<AnalyticsSnapshot, "siteId" | "siteName"> = {
   updatedAt: new Date().toISOString(),
 };
 
-function isUnset(val?: string | null): boolean {
+export function isUnset(val?: string | null): boolean {
   const v = (val ?? "").trim().toLowerCase();
   return !v || v === "(not set)" || v === "(other)";
 }
@@ -139,7 +152,7 @@ export async function fetchAnalyticsSnapshot(
 
   const property = `properties/${ga.propertyId}`;
 
-  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport] =
+  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport] =
     await Promise.all([
       ga.client.runRealtimeReport({
         property,
@@ -197,6 +210,20 @@ export async function fetchAnalyticsSnapshot(
         dimensions: [{ name: "date" }],
         metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
         orderBys: [{ dimension: { dimensionName: "date" } }],
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "browser" }],
+        metrics: [{ name: "activeUsers" }],
+        limit: 5,
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "operatingSystem" }],
+        metrics: [{ name: "activeUsers" }],
+        limit: 5,
       }),
     ]);
 
@@ -277,6 +304,28 @@ export async function fetchAnalyticsSnapshot(
     pageViews: Number(row.metricValues?.[1]?.value ?? 0),
   }));
 
+  const topBrowsers: BrowserMetric[] = aggregateByKey(
+    (browsersReport[0]?.rows ?? []).map((row) => ({
+      key: isUnset(row.dimensionValues?.[0]?.value)
+        ? "Other / Unknown"
+        : row.dimensionValues![0]!.value!.trim(),
+      value: Number(row.metricValues?.[0]?.value ?? 0),
+    })),
+    5,
+    (browser, activeUsers) => ({ browser, activeUsers })
+  );
+
+  const topOS: OsMetric[] = aggregateByKey(
+    (osReport[0]?.rows ?? []).map((row) => ({
+      key: isUnset(row.dimensionValues?.[0]?.value)
+        ? "Other / Unknown"
+        : row.dimensionValues![0]!.value!.trim(),
+      value: Number(row.metricValues?.[0]?.value ?? 0),
+    })),
+    5,
+    (os, activeUsers) => ({ os, activeUsers })
+  );
+
   return {
     siteId: site.id,
     siteName: site.name,
@@ -290,6 +339,8 @@ export async function fetchAnalyticsSnapshot(
     devices,
     topCities,
     topChannels,
+    topBrowsers,
+    topOS,
     dailyTrend,
     updatedAt: new Date().toISOString(),
   };
