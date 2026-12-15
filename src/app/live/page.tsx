@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Pause, Play, Sparkles, X } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 
@@ -10,7 +10,9 @@ function LiveContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const site = searchParams.get("site") ?? "avgc-hunarho";
-  const preset = searchParams.get("preset") ?? "today";
+  const preset = searchParams.get("preset") ?? "last_7_days";
+  const startDate = searchParams.get("startDate") ?? "";
+  const endDate = searchParams.get("endDate") ?? "";
 
   const [sessionId] = useState(() => `live_${Date.now()}`);
   const [turns, setTurns] = useState<Array<{ id: string; query: string; answer: string }>>([]);
@@ -36,13 +38,16 @@ function LiveContent() {
             query: trimmed,
             site,
             preset,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+            channel: "live",
             sessionId,
-            history: turnsRef.current.slice(-5).map(({ query, answer }) => ({ query, answer })),
+            history: turnsRef.current.slice(-8).map(({ query, answer }) => ({ query, answer })),
           }),
         });
-        const data = (await res.json()) as { answer?: string };
+        const data = (await res.json()) as { answer?: string; error?: string };
         if (endedRef.current) return;
-        const answer = data.answer ?? "Sorry, I couldn't fetch that data.";
+        const answer = data.answer ?? data.error ?? "Sorry, I couldn't fetch that data.";
         setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer }]);
         void speak(answer);
       } catch {
@@ -53,7 +58,7 @@ function LiveContent() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [site, preset, sessionId]
+    [site, preset, startDate, endDate, sessionId]
   );
 
   const { isListening, isSpeaking, startListening, stopListening, speak } =
@@ -86,8 +91,8 @@ function LiveContent() {
       {/* Top Live Header */}
       <div className="relative z-10 flex items-center justify-center pt-6">
         <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
-          <Sparkles
-            className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${
+          <span
+            className={`h-2 w-2 rounded-full bg-status-live ${
               isListening ? "animate-pulse" : ""
             }`}
           />
@@ -104,13 +109,26 @@ function LiveContent() {
       {/* Center Current Request & Response */}
       <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
         {!currentTurn ? (
-          <p className="text-base text-text-muted">Speak your analytics question...</p>
+          <p className="text-base text-text-muted">
+            {loading ? "Analyzing GA4 data..." : "Speak your analytics question..."}
+          </p>
         ) : (
-          <div key={currentTurn.id} className="animate-fade-up space-y-5">
-            <p className="text-sm font-medium text-text-muted">“{currentTurn.query}”</p>
-            <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
-              {currentTurn.answer}
-            </p>
+          <div className="w-full space-y-6">
+            {turns.length > 1 && (
+              <div className="space-y-2 opacity-50">
+                {turns.slice(-3, -1).map((t) => (
+                  <div key={t.id} className="text-xs text-text-muted">
+                    <span className="font-medium">You:</span> {t.query}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div key={currentTurn.id} className="animate-fade-up space-y-5">
+              <p className="text-sm font-medium text-text-muted">“{currentTurn.query}”</p>
+              <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
+                {currentTurn.answer}
+              </p>
+            </div>
           </div>
         )}
       </div>

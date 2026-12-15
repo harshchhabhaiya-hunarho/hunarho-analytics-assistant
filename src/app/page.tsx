@@ -4,31 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
+  AlertCircle,
   ArrowUpRight,
-  Eye,
   Globe,
   History,
-  Lock,
   Mic,
-  MicOff,
   Moon,
-  Pause,
-  Play,
   RefreshCw,
   Send,
-  Sparkles,
   Sun,
   Trash2,
-  Unlock,
-  Users,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
-import { DATE_PRESETS, type DatePreset } from "@/lib/dateRange";
-import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
+import { DATE_PRESETS } from "@/lib/dateRange";
+import { useSavedFilters } from "@/hooks/useSavedFilters";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { WorldHeatMap } from "../components/WorldHeatmap";
 import { DateRangePicker } from "../components/DateRangePicker";
@@ -67,7 +57,12 @@ function Sparkline({
   const past = series[series.length - 2];
   const isUp = current >= past;
   const strokeColor = isUp ? "#38a176" : "#ef4444";
-  const pct = past > 0 ? Math.round(((current - past) / past) * 100) : 0;
+  const pct =
+    past > 0
+      ? Math.round(((current - past) / past) * 100)
+      : current > 0
+        ? 100
+        : 0;
 
   const min = Math.min(...series);
   const max = Math.max(...series);
@@ -123,10 +118,17 @@ export default function Home() {
   const router = useRouter();
   const [darkMode, setDarkMode] = useState(false);
   const [sites, setSites] = useState<SiteOption[]>([]);
-  const [selectedSite, setSelectedSite] = useState("avgc-hunarho");
-  const [datePreset, setDatePreset] = useState<DatePreset>("last_7_days");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const {
+    selectedSite,
+    setSelectedSite,
+    datePreset,
+    setDatePreset,
+    customStart,
+    setCustomStart,
+    customEnd,
+    setCustomEnd,
+    filtersReady,
+  } = useSavedFilters();
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
   const [historySeries, setHistorySeries] = useState<{
     activeUsers: number[];
@@ -140,19 +142,12 @@ export default function Home() {
     pagesPerVisitor: [],
   });
   const [queryText, setQueryText] = useState("");
-  const [lastQuery, setLastQuery] = useState("");
-  const [assistantAnswer, setAssistantAnswer] = useState(
-    "Click the microphone and ask me about your live website traffic."
-  );
   const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
-  const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
-  const [voiceSessionActive, setVoiceSessionActive] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [dragY, setDragY] = useState(0);
-  const startYRef = useRef<number | null>(null);
-  const filtersLoadedRef = useRef(false);
+  const [snapshotLoading, setSnapshotLoading] = useState(true);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string>("");
   const marqueeRef = useRef<HTMLDivElement | null>(null);
   const isDraggingMarqueeRef = useRef(false);
   const marqueeStartXRef = useRef(0);
@@ -168,33 +163,11 @@ export default function Home() {
     document.documentElement.classList.toggle("dark", prefersDark);
 
     try {
-      const savedFilters = localStorage.getItem("hunarho-filters");
-      if (savedFilters) {
-        const f = JSON.parse(savedFilters) as {
-          selectedSite?: string;
-          datePreset?: DatePreset;
-          customStart?: string;
-          customEnd?: string;
-        };
-        if (f.selectedSite) setSelectedSite(f.selectedSite);
-        if (f.datePreset) setDatePreset(f.datePreset);
-        if (f.customStart) setCustomStart(f.customStart);
-        if (f.customEnd) setCustomEnd(f.customEnd);
-      }
-    } catch {
-      // Ignore malformed filter data
-    } finally {
-      filtersLoadedRef.current = true;
-    }
-
-    try {
       const savedChat = localStorage.getItem(CHAT_STORAGE_KEY);
       if (savedChat) {
         const parsed = JSON.parse(savedChat) as ChatEntry[];
         if (Array.isArray(parsed) && parsed.length > 0) {
           setChatHistory(parsed);
-          setLastQuery(parsed[0].query);
-          setAssistantAnswer(parsed[0].answer);
         }
       }
     } catch {
@@ -252,26 +225,14 @@ export default function Home() {
   }, [historyOpen]);
 
   useEffect(() => {
-    if (!filtersLoadedRef.current) return;
-    try {
-      localStorage.setItem(
-        "hunarho-filters",
-        JSON.stringify({ selectedSite, datePreset, customStart, customEnd })
-      );
-    } catch {
-      // Ignore storage errors
-    }
-  }, [selectedSite, datePreset, customStart, customEnd]);
-
-  useEffect(() => {
-    const val = voiceSessionActive || historyOpen ? "hidden" : "";
+    const val = historyOpen ? "hidden" : "";
     document.documentElement.style.overflow = val;
     document.body.style.overflow = val;
     return () => {
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
     };
-  }, [voiceSessionActive, historyOpen]);
+  }, [historyOpen]);
 
   const toggleTheme = () => {
     const next = !darkMode;
@@ -280,26 +241,61 @@ export default function Home() {
     localStorage.setItem("hunarho-theme", next ? "dark" : "light");
   };
 
-  const fetchSnapshot = useCallback(async (siteId = selectedSite) => {
-    try {
-      const params = new URLSearchParams({ site: siteId, preset: datePreset });
+  const buildFilterParams = useCallback(
+    (extra?: Record<string, string>) => {
+      const params = new URLSearchParams({
+        site: selectedSite,
+        preset: datePreset,
+      });
       if (datePreset === "custom" && customStart && customEnd) {
         params.set("startDate", customStart);
         params.set("endDate", customEnd);
       }
-      const res = await fetch(`/api/analytics?${params.toString()}`);
-      if (res.ok) {
-        const data = (await res.json()) as AnalyticsSnapshot & { sites?: SiteOption[] };
-        if (data.sites) setSites(data.sites);
-        setSnapshot(data);
+      if (extra) {
+        for (const [k, v] of Object.entries(extra)) {
+          if (v) params.set(k, v);
+        }
       }
-    } catch (err) {
-      console.error("Failed to load snapshot:", err);
-    }
-  }, [selectedSite, datePreset, customStart, customEnd]);
+      return params.toString();
+    },
+    [selectedSite, datePreset, customStart, customEnd]
+  );
+
+  const fetchSnapshot = useCallback(
+    async (siteId = selectedSite, silent = false) => {
+      if (!silent) setSnapshotLoading(true);
+      try {
+        const params = new URLSearchParams({ site: siteId, preset: datePreset });
+        if (datePreset === "custom" && customStart && customEnd) {
+          params.set("startDate", customStart);
+          params.set("endDate", customEnd);
+        }
+        const res = await fetch(`/api/analytics?${params.toString()}`);
+        if (res.ok) {
+          const data = (await res.json()) as AnalyticsSnapshot & { sites?: SiteOption[] };
+          if (data.sites) setSites(data.sites);
+          setSnapshot(data);
+          setSnapshotError(null);
+          setLastUpdated(
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          );
+        } else {
+          const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+          setSnapshotError(errBody?.error ?? "Unable to load GA4 analytics right now.");
+        }
+      } catch (err) {
+        console.error("Failed to load snapshot:", err);
+        setSnapshotError("Network error while reaching the analytics server.");
+      } finally {
+        if (!silent) setSnapshotLoading(false);
+      }
+    },
+    [selectedSite, datePreset, customStart, customEnd]
+  );
 
   useEffect(() => {
-    fetchSnapshot(selectedSite);
+    if (!filtersReady) return;
+    void fetchSnapshot(selectedSite);
     fetch("/api/analytics/history?limit=12")
       .then((r) => (r.ok ? r.json() : null))
       .then((res: { records?: AnalyticsSnapshot[] } | null) => {
@@ -317,86 +313,19 @@ export default function Home() {
         }
       })
       .catch(() => { });
-  }, [fetchSnapshot, selectedSite]);
 
-  const askAssistant = useCallback(
-    async (text: string, shouldSpeak = true) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-      setLoading(true);
-      setLastQuery(trimmed);
-
-      try {
-        const res = await fetch("/api/analytics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            query: trimmed,
-            site: selectedSite,
-            preset: datePreset,
-            startDate: customStart || undefined,
-            endDate: customEnd || undefined,
-            history: chatHistory.slice(0, 3).map(({ query, answer }) => ({ query, answer })),
-          }),
-        });
-        const data = await res.json();
-        if (data.answer) {
-          setAssistantAnswer(data.answer);
-          if (shouldSpeak && voiceOutputEnabled) speak(data.answer);
-
-          const entry: ChatEntry = {
-            id: `${Date.now()}`,
-            query: trimmed,
-            answer: data.answer,
-            timestamp: new Date().toLocaleString([], {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          };
-          setChatHistory((prev) => {
-            const updated = [entry, ...prev].slice(0, 50);
-            localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(updated));
-            return updated;
-          });
-        }
-        if (data.snapshot) {
-          setSnapshot(data.snapshot);
-        }
-      } catch {
-        setAssistantAnswer("Sorry, I couldn't reach the analytics server.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  const {
-    supported,
-    isListening,
-    isLocked,
-    isSpeaking,
-    lastAudioUrl,
-    error,
-    startListening,
-    stopListening,
-    toggleLock,
-    speak,
-  } = useVoiceAssistant((transcript) => {
-    setQueryText(transcript);
-    askAssistant(transcript, true);
-  });
+    // Real-time live polling every 45 seconds
+    const timer = window.setInterval(() => {
+      void fetchSnapshot(selectedSite, true);
+    }, 45_000);
+    return () => window.clearInterval(timer);
+  }, [filtersReady, fetchSnapshot, selectedSite]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = queryText.trim();
     if (!q) return;
-    router.push(
-      `/chat?q=${encodeURIComponent(q)}&site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
-    );
+    router.push(`/chat?${buildFilterParams({ q })}`);
   };
 
   const clearChatHistory = async () => {
@@ -404,6 +333,27 @@ export default function Home() {
     localStorage.removeItem(CHAT_STORAGE_KEY);
     try {
       await fetch("/api/chats?all=true", { method: "DELETE" });
+    } catch {
+      // Ignore network errors
+    }
+  };
+
+  const deleteChatSessionItem = async (item: ChatEntry) => {
+    setChatHistory((prev) => {
+      const next = prev.filter((c) => c.id !== item.id);
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+    try {
+      if (item.sessionId) {
+        await fetch(`/api/chats?sessionId=${encodeURIComponent(item.sessionId)}`, {
+          method: "DELETE",
+        });
+      } else {
+        await fetch(`/api/chats?id=${encodeURIComponent(item.id)}`, {
+          method: "DELETE",
+        });
+      }
     } catch {
       // Ignore network errors
     }
@@ -467,23 +417,12 @@ export default function Home() {
             {/* Grouped Utility Actions */}
             <div className="flex items-center divide-x divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-primary/80">
               <button
-                onClick={() => setVoiceOutputEnabled((v) => !v)}
-                title={voiceOutputEnabled ? "Mute assistant voice" : "Unmute assistant voice"}
+                onClick={() => void fetchSnapshot(selectedSite)}
+                title={lastUpdated ? `Refresh analytics (Updated ${lastUpdated})` : "Refresh analytics"}
+                aria-label="Refresh analytics"
                 className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
               >
-                {voiceOutputEnabled ? (
-                  <Volume2 className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
-                ) : (
-                  <VolumeX className="h-4 w-4" />
-                )}
-              </button>
-
-              <button
-                onClick={() => fetchSnapshot(selectedSite)}
-                title="Refresh analytics"
-                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
-              >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className={`h-4 w-4 ${snapshotLoading ? "animate-spin text-brand-primary dark:text-brand-highlight" : ""}`} />
               </button>
 
               <button
@@ -509,75 +448,29 @@ export default function Home() {
           <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/10 blur-3xl dark:bg-brand-primary/20" />
 
           <div className="relative flex w-full min-w-0 flex-col items-center text-center">
-            {/* <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-accent-soft/60 px-3 py-1 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
-              {isListening
-                ? "Listening..."
-                : loading
-                  ? "Analyzing GA4..."
-                  : "Ready for Voice Command"}
-            </span> */}
-
             <div className="relative flex flex-col items-center">
-              {/* Slide-up Lock Track (visible while holding, positioned cleanly above mic) */}
-              {isListening && !isLocked && (
-                <div
-                  className={`glass-panel pointer-events-none absolute -top-18 flex h-14 w-10 flex-col items-center justify-center gap-1 rounded-full border transition-all duration-150 ${dragY <= -40
-                    ? "border-brand-highlight bg-brand-highlight text-[#414042] scale-110 shadow-[0_0_24px_rgba(255,197,58,0.45)]"
-                    : "border-border-subtle text-text-muted animate-fade-up shadow-lg"
-                    }`}
-                >
-                  <Lock className={`h-4 w-4 ${dragY <= -40 ? "animate-bounce" : ""}`} />
-                  <span className="text-[10px] leading-none opacity-75">↑</span>
-                </div>
-              )}
-
-              <div className="relative">
-                {isListening && (
-                  <span className="absolute inset-0 rounded-full bg-brand-highlight/40 animate-ping" />
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    router.push(
-                      `/live?site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
-                    );
-                  }}
-                  disabled={!supported || loading}
-                  className="relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl cursor-pointer sm:h-22 sm:w-22 disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Start Live Voice Chat"
-                  title="Tap to start Live Voice Chat"
-                >
-                  <Mic className="h-8 w-8" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  router.push(`/live?${buildFilterParams()}`);
+                }}
+                className="relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl cursor-pointer sm:h-22 sm:w-22"
+                aria-label="Start Live Voice Chat"
+                title="Tap to start Live Voice Chat"
+              >
+                <Mic className="h-8 w-8" />
+              </button>
             </div>
 
             <p className="mt-3 text-xs text-text-muted">
-              {isLocked
-                ? "Microphone locked on — tap the Lock button to stop"
-                : isSpeaking
-                  ? "Assistant is speaking..."
-                  : "Tap mic to start hands-free Live chat"}
+              Tap mic to start hands-free Live chat
             </p>
 
-            {/* Live Conversation opens in full-screen Gemini Live overlay */}
-
             <h2 className="mt-5 text-2xl font-normal leading-tight sm:text-3xl">
-              {isListening
-                ? "Speak your analytics question..."
-                : loading
-                  ? "Fetching live insights..."
-                  : "How can I help you today?"}
+              How can I help you today?
             </h2>
 
-            {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
-            {!supported && (
-              <p className="mt-2 text-xs text-text-muted">
-                Voice recognition works best in Chrome or Edge. You can type your question below.
-              </p>
-            )}
-
-            {/* Text Fallback Input */}
+            {/* Text Chat Input */}
             <form onSubmit={handleSubmit} className="mt-4 flex w-full max-w-2xl flex-col gap-2 sm:flex-row">
               <input
                 type="text"
@@ -588,7 +481,7 @@ export default function Home() {
               />
               <button
                 type="submit"
-                disabled={loading || !queryText.trim()}
+                disabled={!queryText.trim()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 transition cursor-pointer sm:w-auto"
               >
                 <Send className="h-4 w-4" />
@@ -626,9 +519,7 @@ export default function Home() {
                     key={`${cmd}-${idx}`}
                     onClick={() => {
                       if (marqueeDraggedRef.current) return;
-                      router.push(
-                        `/chat?q=${encodeURIComponent(cmd)}&site=${encodeURIComponent(selectedSite)}&preset=${encodeURIComponent(datePreset)}`
-                      );
+                      router.push(`/chat?${buildFilterParams({ q: cmd })}`);
                     }}
                     className="shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary transition cursor-pointer"
                   >
@@ -679,6 +570,22 @@ export default function Home() {
           onCustomEndChange={setCustomEnd}
         />
 
+        {snapshotError && (
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-500 dark:text-red-400">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {snapshotError}
+            </span>
+            <button
+              type="button"
+              onClick={() => void fetchSnapshot(selectedSite)}
+              className="rounded-lg border border-red-500/40 px-3 py-1 font-semibold hover:bg-red-500/15 transition cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
@@ -695,15 +602,29 @@ export default function Home() {
             </div>
             <div className="mt-3 flex items-end justify-between gap-4 lg:my-4 lg:block">
               <div>
-                <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-                  {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
-                </p>
+                {snapshot === null && snapshotLoading ? (
+                  <div className="h-10 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
+                ) : (
+                  <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+                    {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-text-muted">
-                  {snapshot?.siteName ?? "Hunarho"} • Real-time
+                  {snapshot?.siteName ?? "Hunarho"} • Real-time{lastUpdated ? ` • ${lastUpdated}` : ""}
                 </p>
               </div>
               <div className="shrink-0 lg:mt-4">
-                <Sparkline values={historySeries.activeUsers} height={38} />
+                <Sparkline
+                  values={
+                    snapshot?.activeUsers !== undefined &&
+                    historySeries.activeUsers.length > 0 &&
+                    historySeries.activeUsers[historySeries.activeUsers.length - 1] !== snapshot.activeUsers
+                      ? [...historySeries.activeUsers, snapshot.activeUsers]
+                      : historySeries.activeUsers
+                  }
+                  fallback={snapshot?.activeUsers ?? 0}
+                  height={38}
+                />
               </div>
             </div>
           </div>
@@ -714,9 +635,13 @@ export default function Home() {
                 ? "Today's Visitors"
                 : `Visitors (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
             </span>
-            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
-              {snapshot?.todayVisitors !== undefined ? snapshot.todayVisitors.toLocaleString() : "—"}
-            </p>
+            {snapshot === null && snapshotLoading ? (
+              <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
+            ) : (
+              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+                {snapshot?.todayVisitors !== undefined ? snapshot.todayVisitors.toLocaleString() : "—"}
+              </p>
+            )}
             <Sparkline
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
@@ -733,9 +658,13 @@ export default function Home() {
                 ? "Today's Pageviews"
                 : `Pageviews (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
             </span>
-            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
-              {snapshot?.todayPageViews !== undefined ? snapshot.todayPageViews.toLocaleString() : "—"}
-            </p>
+            {snapshot === null && snapshotLoading ? (
+              <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
+            ) : (
+              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+                {snapshot?.todayPageViews !== undefined ? snapshot.todayPageViews.toLocaleString() : "—"}
+              </p>
+            )}
             <Sparkline
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
@@ -750,11 +679,15 @@ export default function Home() {
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Pages / Visitor
             </span>
-            <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
-              {snapshot && snapshot.todayVisitors > 0
-                ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
-                : "—"}
-            </p>
+            {snapshot === null && snapshotLoading ? (
+              <div className="mt-3 h-8 w-16 animate-pulse rounded-lg bg-border-subtle/60" />
+            ) : (
+              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+                {snapshot && snapshot.todayVisitors > 0
+                  ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
+                  : "—"}
+              </p>
+            )}
             <Sparkline
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
@@ -775,9 +708,13 @@ export default function Home() {
                 {snapshot?.topCountries?.[0] ? `${snapshot.topCountries[0].activeUsers} live` : ""}
               </span>
             </div>
-            <p className="mt-2.5 truncate text-xl font-semibold tracking-tight">
-              {snapshot?.topCountries?.[0]?.country ?? "—"}
-            </p>
+            {snapshot === null && snapshotLoading ? (
+              <div className="mt-3 h-7 w-28 animate-pulse rounded-lg bg-border-subtle/60" />
+            ) : (
+              <p className="mt-2.5 truncate text-xl font-semibold tracking-tight">
+                {snapshot?.topCountries?.[0]?.country ?? "—"}
+              </p>
+            )}
           </div>
 
           <div className="glass-panel col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
@@ -909,14 +846,21 @@ export default function Home() {
                 <span>Page Title</span>
                 <span>Views</span>
               </div>
-              <div className="mt-3 space-y-3">
+              <div className="mt-3 max-h-52 space-y-2.5 overflow-y-auto pr-1">
                 {(snapshot?.topPages ?? []).map((item, idx) => {
                   const pct = Math.round((item.activeUsers / maxPageUsers) * 100);
                   return (
-                    <div key={`${item.page}-${idx}`} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="truncate pr-2">{item.page}</span>
-                        <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
+                    <div key={`${item.page}-${item.path ?? ""}-${idx}`} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs leading-tight">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-text-primary">{item.page}</p>
+                          {item.path && (
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-text-muted">
+                              {item.path === "/" ? "/ (Landing page)" : item.path}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
                           {item.activeUsers}
                         </span>
                       </div>
@@ -1080,79 +1024,6 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Gemini Live Full-Screen Voice Chat Overlay */}
-      {voiceSessionActive && (
-        <div className="animate-fade-in fixed inset-0 z-50 overflow-hidden">
-          <AuroraBackground className="h-full min-h-0 w-full justify-between overflow-hidden">
-            {/* Bottom Ambient Blue Glow */}
-            <div
-              className={`animate-gemini-glow pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-brand-primary/35 via-[#1d4ed8]/20 to-transparent blur-2xl transition-opacity duration-500 dark:from-[#1d4ed8]/65 dark:via-[#36348E]/40 ${isListening || isSpeaking ? "opacity-100" : "opacity-60"
-                }`}
-            />
-
-            {/* Top Live Header */}
-            <div className="relative z-10 flex items-center justify-center pt-6">
-              <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-border-subtle px-4 py-1.5 text-xs font-semibold tracking-wide">
-                <Sparkles className={`h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight ${isListening ? "animate-pulse" : ""}`} />
-                {isListening ? "Live • Listening..." : isSpeaking ? "Live • Speaking..." : loading ? "Live • Thinking..." : "Live"}
-              </span>
-            </div>
-
-            {/* Center Current Request & Response */}
-            <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-              {chatHistory.length === 0 ? (
-                <p className="text-base text-text-muted">
-                  Speak your analytics question...
-                </p>
-              ) : (
-                <div key={chatHistory[0].id} className="animate-fade-up space-y-5">
-                  <p className="text-sm font-medium text-text-muted">
-                    “{chatHistory[0].query}”
-                  </p>
-                  <p className="text-xl font-normal leading-relaxed text-text-primary sm:text-2xl">
-                    {chatHistory[0].answer}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Controls: Hold/Pause & End */}
-            <div className="relative z-10 flex items-center justify-center gap-8 pb-10 pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isListening) {
-                    stopListening();
-                  } else {
-                    startListening(true);
-                  }
-                }}
-                className="flex flex-col items-center gap-2 cursor-pointer group"
-              >
-                <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
-                  {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-                </span>
-                <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  stopListening();
-                  setVoiceSessionActive(false);
-                }}
-                className="flex flex-col items-center gap-2 cursor-pointer group"
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
-                  <X className="h-6 w-6" />
-                </span>
-                <span className="text-xs text-text-muted">End</span>
-              </button>
-            </div>
-          </AuroraBackground>
-        </div>
-      )}
-
       {/* Slide-Over Chat History Side Window */}
       {historyOpen && (
         <div className="fixed inset-0 z-40 flex justify-end">
@@ -1196,38 +1067,48 @@ export default function Home() {
                 </p>
               ) : (
                 chatHistory.map((item) => (
-                  <button
+                  <div
                     key={item.id}
-                    onClick={() => {
-                      setHistoryOpen(false);
-                      if (item.sessionId) {
-                        router.push(`/chat?sessionId=${encodeURIComponent(item.sessionId)}`);
-                      } else {
-                        router.push(
-                          `/chat?q=${encodeURIComponent(item.query)}&site=${encodeURIComponent(
-                            selectedSite
-                          )}&preset=${encodeURIComponent(datePreset)}`
-                        );
-                      }
-                    }}
-                    className="w-full rounded-2xl border border-border-subtle bg-bg-primary p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
+                    className="group relative flex items-start gap-2 rounded-2xl border border-border-subtle bg-bg-primary p-3.5 hover:border-brand-primary transition"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
-                      <span className="truncate">
-                        {item.sessionId?.startsWith("live_") ? "🎙 " : ""}
-                        {item.query}
-                      </span>
-                      <span className="shrink-0 font-normal text-text-muted">{item.timestamp}</span>
-                    </div>
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-text-primary">
-                      {item.answer}
-                    </p>
-                    {item.count && item.count > 1 && (
-                      <span className="mt-2 inline-block rounded-full bg-brand-primary/15 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-highlight">
-                        {item.count} messages in session →
-                      </span>
-                    )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHistoryOpen(false);
+                        if (item.sessionId) {
+                          router.push(`/chat?${buildFilterParams({ sessionId: item.sessionId })}`);
+                        } else {
+                          router.push(`/chat?${buildFilterParams({ q: item.query })}`);
+                        }
+                      }}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-brand-primary dark:text-brand-highlight">
+                        <span className="truncate">
+                          {item.sessionId?.startsWith("live_") ? "🎙 " : ""}
+                          {item.query}
+                        </span>
+                        <span className="shrink-0 font-normal text-text-muted">{item.timestamp}</span>
+                      </div>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-text-primary">
+                        {item.answer}
+                      </p>
+                      {item.count && item.count > 1 && (
+                        <span className="mt-2 inline-block rounded-full bg-brand-primary/15 px-2 py-0.5 text-[10px] font-semibold text-brand-primary dark:text-brand-highlight">
+                          {item.count} messages in session →
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteChatSessionItem(item)}
+                      title="Delete session"
+                      aria-label="Delete chat session"
+                      className="shrink-0 rounded-lg p-1.5 text-text-muted opacity-70 hover:bg-red-500/10 hover:text-red-500 hover:opacity-100 transition cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))
               )}
             </div>

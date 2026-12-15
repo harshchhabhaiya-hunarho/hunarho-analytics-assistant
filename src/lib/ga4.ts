@@ -4,6 +4,7 @@ import { getConfiguredSites, getSiteById } from "./sites";
 
 export interface PageMetric {
   page: string;
+  path?: string;
   activeUsers: number;
 }
 
@@ -163,7 +164,8 @@ export async function fetchAnalyticsSnapshot(
         dateRanges: [dateRange],
         dimensions: [{ name: "pageTitle" }, { name: "pagePath" }],
         metrics: [{ name: "screenPageViews" }],
-        limit: 12,
+        orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
+        limit: 25,
       }),
       ga.client.runReport({
         property,
@@ -231,22 +233,28 @@ export async function fetchAnalyticsSnapshot(
   const todayVisitors = Number(todayReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const todayPageViews = Number(todayReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
 
-  const topPages: PageMetric[] = aggregateByKey(
-    (pagesReport[0]?.rows ?? []).map((row) => {
-      const title = row.dimensionValues?.[0]?.value;
-      const path = row.dimensionValues?.[1]?.value;
-      const label = !isUnset(title)
-        ? title!.trim()
-        : !isUnset(path)
-        ? path!.trim() === "/"
-          ? "Homepage (/)"
-          : path!.trim()
-        : "Non-Page Event";
-      return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
-    }),
-    8,
-    (page, activeUsers) => ({ page, activeUsers })
-  );
+  const pageMap = new Map<string, PageMetric>();
+  for (const row of pagesReport[0]?.rows ?? []) {
+    const rawTitle = row.dimensionValues?.[0]?.value;
+    const rawPath = row.dimensionValues?.[1]?.value;
+    const path = !isUnset(rawPath) ? rawPath!.trim() : "/";
+    const title = !isUnset(rawTitle)
+      ? rawTitle!.trim()
+      : path === "/"
+      ? "Homepage (/)"
+      : path;
+    const views = Number(row.metricValues?.[0]?.value ?? 0);
+    const key = `${title}::${path}`;
+    const prev = pageMap.get(key);
+    if (prev) {
+      prev.activeUsers += views;
+    } else {
+      pageMap.set(key, { page: title, path, activeUsers: views });
+    }
+  }
+  const topPages: PageMetric[] = Array.from(pageMap.values())
+    .sort((a, b) => b.activeUsers - a.activeUsers)
+    .slice(0, 8);
 
   const topCountries: CountryMetric[] = aggregateByKey(
     (countriesReport[0]?.rows ?? []).map((row) => {
@@ -352,7 +360,7 @@ async function fetchAllWebsitesSnapshot(
   const sites = getConfiguredSites();
   const snapshots = await Promise.all(sites.map((s) => fetchAnalyticsSnapshot(s.id, dateRange)));
 
-  const pageMap = new Map<string, number>();
+  const pageMap = new Map<string, PageMetric>();
   const countryMap = new Map<string, number>();
   const sourceMap = new Map<string, number>();
   const deviceMap = new Map<string, number>();
@@ -372,8 +380,17 @@ async function fetchAllWebsitesSnapshot(
     todayPageViews += snap.todayPageViews;
 
     for (const p of snap.topPages) {
-      const key = `${snap.siteName}: ${p.page}`;
-      pageMap.set(key, (pageMap.get(key) ?? 0) + p.activeUsers);
+      const key = `${snap.siteName}: ${p.page}::${p.path ?? ""}`;
+      const prev = pageMap.get(key);
+      if (prev) {
+        prev.activeUsers += p.activeUsers;
+      } else {
+        pageMap.set(key, {
+          page: `${snap.siteName}: ${p.page}`,
+          path: p.path,
+          activeUsers: p.activeUsers,
+        });
+      }
     }
     for (const c of snap.topCountries) {
       countryMap.set(c.country, (countryMap.get(c.country) ?? 0) + c.activeUsers);
@@ -406,8 +423,7 @@ async function fetchAllWebsitesSnapshot(
     activeUsers,
     todayVisitors,
     todayPageViews,
-    topPages: Array.from(pageMap.entries())
-      .map(([page, activeUsers]) => ({ page, activeUsers }))
+    topPages: Array.from(pageMap.values())
       .sort((a, b) => b.activeUsers - a.activeUsers)
       .slice(0, 8),
     topCountries: Array.from(countryMap.entries())

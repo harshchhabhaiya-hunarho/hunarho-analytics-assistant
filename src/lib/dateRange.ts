@@ -23,8 +23,39 @@ export const DATE_PRESETS: Array<{ value: DatePreset; label: string }> = [
   { value: "custom", label: "Custom" },
 ];
 
+const WORD_NUMBERS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  fourteen: 14,
+  fifteen: 15,
+  twenty: 20,
+  thirty: 30,
+  sixty: 60,
+  ninety: 90,
+};
+
 function fmt(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function normalizeQueryNumbers(q: string): string {
+  return q.replace(
+    /\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|fourteen|fifteen|twenty|thirty|sixty|ninety)\b/g,
+    (match) => String(WORD_NUMBERS[match] ?? match)
+  );
 }
 
 export function resolveDateRange(
@@ -77,15 +108,107 @@ export function resolveDateRange(
 }
 
 export function detectPresetFromQuery(query: string): DatePreset | null {
-  const q = query.toLowerCase();
+  const q = normalizeQueryNumbers(query.toLowerCase());
   if (q.includes("yesterday")) return "yesterday";
-  if (q.includes("last 7") || q.includes("past 7") || q.includes("7 days")) return "last_7_days";
-  if (q.includes("last 28") || q.includes("past 28") || q.includes("28 days")) return "last_28_days";
-  if (q.includes("last 30") || q.includes("past 30") || q.includes("30 days")) return "last_30_days";
+  if (/\b(?:last|past)?\s*7\s*days?\b/.test(q)) return "last_7_days";
+  if (/\b(?:last|past)?\s*28\s*days?\b/.test(q)) return "last_28_days";
+  if (/\b(?:last|past)?\s*30\s*days?\b/.test(q) || /\b(?:last|past)?\s*1\s*month\b/.test(q)) {
+    return "last_30_days";
+  }
   if (q.includes("this week")) return "this_week";
-  if (q.includes("last week")) return "last_week";
+  if (q.includes("last week") || q.includes("past week")) return "last_week";
   if (q.includes("this month")) return "this_month";
-  if (q.includes("last month")) return "last_month";
+  if (q.includes("last month") || q.includes("past month")) return "last_month";
   if (q.includes("today")) return "today";
+  return null;
+}
+
+/**
+ * Parses natural-language date ranges from a user query (e.g. "last 1 month",
+ * "past 3 months", "last 14 days", "last 2 weeks", "last year", "yesterday").
+ */
+export function detectDateRangeFromQuery(
+  query: string
+): { startDate: string; endDate: string; label: string } | null {
+  const q = normalizeQueryNumbers(query.toLowerCase());
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (/\byesterday\b/.test(q)) {
+    return { startDate: "yesterday", endDate: "yesterday", label: "Yesterday" };
+  }
+  if (/\bthis week\b/.test(q)) {
+    const r = resolveDateRange("this_week");
+    return { ...r, label: "This week" };
+  }
+  if (/\b(?:last|past|previous)\s+week\b/.test(q)) {
+    const r = resolveDateRange("last_week");
+    return { ...r, label: "Last week" };
+  }
+  if (/\bthis month\b/.test(q)) {
+    const r = resolveDateRange("this_month");
+    return { ...r, label: "This month" };
+  }
+  if (/\b(?:last|past|previous)\s+month\b/.test(q)) {
+    const r = resolveDateRange("last_month");
+    return { ...r, label: "Last month" };
+  }
+  if (/\bthis year\b/.test(q)) {
+    return { startDate: `${today.getFullYear()}-01-01`, endDate: "today", label: "This year" };
+  }
+  if (/\b(?:last|past|previous)\s+year\b/.test(q)) {
+    const start = new Date(today);
+    start.setFullYear(today.getFullYear() - 1);
+    return { startDate: fmt(start), endDate: "today", label: "Last 1 year" };
+  }
+
+  const daysMatch = q.match(/(?:last|past|previous)?\s*(\d+)\s*days?\b/);
+  if (daysMatch) {
+    const n = Math.min(Math.max(Number(daysMatch[1]), 1), 3650);
+    return {
+      startDate: `${n}daysAgo`,
+      endDate: "today",
+      label: n === 1 ? "Last 1 day" : `Last ${n} days`,
+    };
+  }
+
+  const weeksMatch = q.match(/(?:last|past|previous)?\s*(\d+)\s*weeks?\b/);
+  if (weeksMatch) {
+    const n = Math.min(Math.max(Number(weeksMatch[1]), 1), 260);
+    return {
+      startDate: `${n * 7}daysAgo`,
+      endDate: "today",
+      label: n === 1 ? "Last 1 week" : `Last ${n} weeks`,
+    };
+  }
+
+  const monthsMatch = q.match(/(?:last|past|previous)?\s*(\d+)\s*months?\b/);
+  if (monthsMatch) {
+    const n = Math.min(Math.max(Number(monthsMatch[1]), 1), 60);
+    const start = new Date(today);
+    start.setMonth(today.getMonth() - n);
+    return {
+      startDate: fmt(start),
+      endDate: "today",
+      label: n === 1 ? "Last 1 month" : `Last ${n} months`,
+    };
+  }
+
+  const yearsMatch = q.match(/(?:last|past|previous)?\s*(\d+)\s*years?\b/);
+  if (yearsMatch) {
+    const n = Math.min(Math.max(Number(yearsMatch[1]), 1), 10);
+    const start = new Date(today);
+    start.setFullYear(today.getFullYear() - n);
+    return {
+      startDate: fmt(start),
+      endDate: "today",
+      label: n === 1 ? "Last 1 year" : `Last ${n} years`,
+    };
+  }
+
+  if (/\btoday\b/.test(q)) {
+    return { startDate: "today", endDate: "today", label: "Today" };
+  }
+
   return null;
 }

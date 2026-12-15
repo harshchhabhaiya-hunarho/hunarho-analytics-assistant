@@ -171,6 +171,13 @@ export async function deleteChatRecord(id: string): Promise<boolean> {
   return res.deletedCount > 0;
 }
 
+export async function deleteChatSession(sessionId: string): Promise<number> {
+  const col = await getChatsCollection();
+  if (!col || !sessionId) return 0;
+  const res = await col.deleteMany({ sessionId });
+  return res.deletedCount;
+}
+
 export async function clearAllChatRecords(): Promise<number> {
   const col = await getChatsCollection();
   if (!col) return 0;

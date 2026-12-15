@@ -41,11 +41,11 @@ function isUnset(val?: string | null): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  const siteId = req.nextUrl.searchParams.get("site") ?? undefined;
+  const preset = req.nextUrl.searchParams.get("preset");
+  const startDate = req.nextUrl.searchParams.get("startDate");
+  const endDate = req.nextUrl.searchParams.get("endDate");
   try {
-    const siteId = req.nextUrl.searchParams.get("site") ?? undefined;
-    const preset = req.nextUrl.searchParams.get("preset");
-    const startDate = req.nextUrl.searchParams.get("startDate");
-    const endDate = req.nextUrl.searchParams.get("endDate");
     const dateRange = resolveDateRange(preset, startDate, endDate);
 
     const client = getOAuthClient();

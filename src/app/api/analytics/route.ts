@@ -5,7 +5,16 @@ import { askGroqAnalytics } from "@/lib/groq";
 import { resolveVoiceIntent } from "@/lib/intents";
 import { saveSnapshotIfDue, createChatRecord } from "@/lib/mongodb";
 import { getConfiguredSites } from "@/lib/sites";
-import { detectPresetFromQuery, resolveDateRange } from "@/lib/dateRange";
+import {
+  type ConversationChannel,
+  extractAnswerAndSuggestions,
+  getFollowUpSuggestions,
+} from "@/lib/aiContext";
+import {
+  DATE_PRESETS,
+  detectDateRangeFromQuery,
+  resolveDateRange,
+} from "@/lib/dateRange";
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,50 +51,92 @@ export async function POST(req: NextRequest) {
       startDate?: string;
       endDate?: string;
       sessionId?: string;
+      channel?: ConversationChannel;
       history?: Array<{ query: string; answer: string }>;
     };
     const query = body.query?.trim() || "How many people are active right now?";
+    const channel: ConversationChannel = body.channel === "live" ? "live" : "chat";
     const history = Array.isArray(body.history) ? body.history : [];
     const sessionId = body.sessionId;
-    const detectedPreset = detectPresetFromQuery(query);
-    const activePreset = detectedPreset ?? body.preset ?? "today";
-    const dateRange = resolveDateRange(activePreset, body.startDate, body.endDate);
-    const dateRangeLabel = `${dateRange.startDate} to ${dateRange.endDate}`;
 
-    const snapshot = await fetchAnalyticsSnapshot(body.site, dateRange);
+    // Preserve active conversational date range from recent turns if the follow-up omits one
+    let detectedRange = detectDateRangeFromQuery(query);
+    if (!detectedRange && history.length > 0) {
+      for (let i = history.length - 1; i >= 0; i--) {
+        const fromHistory = detectDateRangeFromQuery(history[i]?.query ?? "");
+        if (fromHistory) {
+          detectedRange = fromHistory;
+          break;
+        }
+      }
+    }
 
-    const groqAnswer = await askGroqAnalytics(query, snapshot, history, dateRangeLabel);
-    if (groqAnswer) {
-      void createChatRecord({ sessionId, query, answer: groqAnswer, intent: "groq_ai", mode: "groq" });
+    const activePreset = body.preset ?? "last_7_days";
+    const dateRange =
+      detectedRange ??
+      resolveDateRange(activePreset, body.startDate, body.endDate);
+    const presetLabel =
+      DATE_PRESETS.find((p) => p.value === activePreset)?.label ?? activePreset;
+    const dateRangeLabel = detectedRange
+      ? `${detectedRange.label} (${detectedRange.startDate} to ${detectedRange.endDate})`
+      : `${presetLabel} (${dateRange.startDate} to ${dateRange.endDate})`;
+
+    const snapshot = await fetchAnalyticsSnapshot(body.site, {
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
+    });
+
+    const groqRaw = await askGroqAnalytics(query, snapshot, history, dateRangeLabel, channel);
+    if (groqRaw) {
+      const { answer, followUps } = extractAnswerAndSuggestions(
+        groqRaw,
+        query,
+        snapshot,
+        dateRangeLabel
+      );
+      void createChatRecord({ sessionId, query, answer, intent: "groq_ai", mode: "groq" });
       return NextResponse.json({
         query,
         intent: "groq_ai",
         mode: "groq",
-        answer: groqAnswer,
+        dateRangeLabel,
+        answer,
+        followUps,
         snapshot,
       });
     }
 
-    const geminiAnswer = await askGeminiAnalytics(query, snapshot, history, dateRangeLabel);
-    if (geminiAnswer) {
-      void createChatRecord({ sessionId, query, answer: geminiAnswer, intent: "gemini_ai", mode: "gemini" });
+    const geminiRaw = await askGeminiAnalytics(query, snapshot, history, dateRangeLabel, channel);
+    if (geminiRaw) {
+      const { answer, followUps } = extractAnswerAndSuggestions(
+        geminiRaw,
+        query,
+        snapshot,
+        dateRangeLabel
+      );
+      void createChatRecord({ sessionId, query, answer, intent: "gemini_ai", mode: "gemini" });
       return NextResponse.json({
         query,
         intent: "gemini_ai",
         mode: "gemini",
-        answer: geminiAnswer,
+        dateRangeLabel,
+        answer,
+        followUps,
         snapshot,
       });
     }
 
-    const { intent, answer } = resolveVoiceIntent(query, snapshot);
+    const { intent, answer } = resolveVoiceIntent(query, snapshot, dateRangeLabel);
+    const followUps = getFollowUpSuggestions(query, snapshot, dateRangeLabel);
     void createChatRecord({ sessionId, query, answer, intent, mode: "rules" });
 
     return NextResponse.json({
       query,
       intent,
       mode: "rules",
+      dateRangeLabel,
       answer,
+      followUps,
       snapshot,
     });
   } catch (error) {

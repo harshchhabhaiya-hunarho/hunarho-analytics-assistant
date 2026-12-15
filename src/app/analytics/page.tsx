@@ -233,13 +233,20 @@ export default function DetailedAnalyticsPage() {
               </span>
             </div>
             <div className="mt-4 space-y-3">
-              {(snapshot?.topPages ?? []).map((p) => {
+              {(snapshot?.topPages ?? []).map((p, idx) => {
                 const pct = Math.round((p.activeUsers / maxPages) * 100);
                 return (
-                  <div key={p.page} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="truncate pr-2 text-text-muted">{p.page}</span>
-                      <span className="font-semibold tabular-nums">{p.activeUsers}</span>
+                  <div key={`${p.page}-${p.path ?? ""}-${idx}`} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-text-primary">{p.page}</p>
+                        {p.path && (
+                          <p className="truncate font-mono text-[10px] text-text-muted">
+                            {p.path === "/" ? "/ (Landing page)" : p.path}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums">{p.activeUsers}</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-primary">
                       <div className="h-full rounded-full bg-brand-primary" style={{ width: `${pct}%` }} />

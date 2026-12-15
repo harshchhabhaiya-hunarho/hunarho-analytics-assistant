@@ -3,6 +3,7 @@ import {
   clearAllChatRecords,
   createChatRecord,
   deleteChatRecord,
+  deleteChatSession,
   listChatRecords,
   listChatsBySession,
   updateChatRecord,
@@ -71,16 +72,25 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const all = req.nextUrl.searchParams.get("all");
+  const sessionId = req.nextUrl.searchParams.get("sessionId");
+  const id = req.nextUrl.searchParams.get("id");
   try {
-    const all = req.nextUrl.searchParams.get("all");
     if (all === "true") {
       const deletedCount = await clearAllChatRecords();
       return NextResponse.json({ deletedCount });
     }
 
-    const id = req.nextUrl.searchParams.get("id");
+    if (sessionId) {
+      const deletedCount = await deleteChatSession(sessionId);
+      return NextResponse.json({ deletedCount });
+    }
+
     if (!id) {
-      return NextResponse.json({ error: "id or all=true is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "id, sessionId, or all=true is required" },
+        { status: 400 }
+      );
     }
 
     const deleted = await deleteChatRecord(id);

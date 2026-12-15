@@ -5,8 +5,26 @@ export interface IntentResult {
   answer: string;
 }
 
-export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): IntentResult {
+export function resolveVoiceIntent(
+  rawQuery: string,
+  data: AnalyticsSnapshot,
+  dateRangeLabel = "the selected period"
+): IntentResult {
   const q = rawQuery.toLowerCase().trim();
+
+  // 0. Greetings & conversational openers / closers
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening)\b/.test(q) && q.length < 32) {
+    return {
+      intent: "greeting",
+      answer: `Hi! For ${dateRangeLabel}, ${data.siteName} has ${data.todayVisitors} visitors and ${data.todayPageViews} pageviews, with ${data.activeUsers} active users live right now. What would you like to explore?`,
+    };
+  }
+  if (/^(thanks|thank you|ok|okay|great|nice|cool|got it)\b/.test(q) && q.length < 30) {
+    return {
+      intent: "acknowledgement",
+      answer: `Happy to help! Feel free to ask about pages, countries, cities, traffic sources, or a different date range anytime.`,
+    };
+  }
 
   // 1. Specific page checks (AVGC Lab, Homepage, Courses, Contact)
   const pageKeywords = [
@@ -19,7 +37,9 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
   for (const target of pageKeywords) {
     if (target.match.some((kw) => q.includes(kw))) {
       const found = data.topPages.find((p) =>
-        target.match.some((kw) => p.page.toLowerCase().includes(kw))
+        target.match.some(
+          (kw) => p.page.toLowerCase().includes(kw) || (p.path ?? "").toLowerCase().includes(kw)
+        )
       );
       const count = found?.activeUsers ?? 0;
       return {
@@ -139,11 +159,49 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
     };
   }
 
-  // 5. Today's visitors / pageviews
-  if (q.includes("today") || q.includes("total") || q.includes("page view") || q.includes("pageview")) {
+  // 4b. Peak day / trend / pages per visitor
+  if (q.includes("peak") || q.includes("highest") || q.includes("best day") || q.includes("trend")) {
+    const trend = data.dailyTrend ?? [];
+    if (trend.length === 0) {
+      return { intent: "trend", answer: `No daily trend data is available for ${dateRangeLabel}.` };
+    }
+    const peak = trend.reduce((best, cur) => (cur.visitors > best.visitors ? cur : best), trend[0]);
     return {
-      intent: "today_summary",
-      answer: `Today, ${data.todayVisitors} visitors have viewed ${data.todayPageViews} pages on your website.`,
+      intent: "trend",
+      answer: `Across ${dateRangeLabel}, the busiest day was ${peak.date} with ${peak.visitors} visitors and ${peak.pageViews} pageviews.`,
+    };
+  }
+
+  if (q.includes("pages per visitor") || q.includes("pages/visitor") || q.includes("engagement")) {
+    const ratio = data.todayVisitors > 0 ? (data.todayPageViews / data.todayVisitors).toFixed(2) : "0";
+    return {
+      intent: "engagement",
+      answer: `For ${dateRangeLabel}, visitors averaged ${ratio} pages per visitor (${data.todayPageViews} views across ${data.todayVisitors} visitors).`,
+    };
+  }
+
+  // 5. Date range summary / visitors / pageviews (e.g. "last 1 month", "last 7 days", "today")
+  if (
+    q.includes("month") ||
+    q.includes("week") ||
+    q.includes("day") ||
+    q.includes("year") ||
+    q.includes("yesterday") ||
+    q.includes("today") ||
+    q.includes("total") ||
+    q.includes("summary") ||
+    q.includes("report") ||
+    q.includes("overview") ||
+    q.includes("data") ||
+    q.includes("page view") ||
+    q.includes("pageview")
+  ) {
+    const topCountry = data.topCountries[0]
+      ? ` Top country was ${data.topCountries[0].country} (${data.topCountries[0].activeUsers} users).`
+      : "";
+    return {
+      intent: "period_summary",
+      answer: `For ${dateRangeLabel}, ${data.siteName} had ${data.todayVisitors} visitors and ${data.todayPageViews} pageviews, with ${data.activeUsers} active users right now.${topCountry}`,
     };
   }
 
@@ -154,7 +212,7 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
     }
     const summary = data.topPages
       .slice(0, 3)
-      .map((p) => `${p.activeUsers} on ${p.page}`)
+      .map((p) => `${p.activeUsers} on ${p.path ? `${p.path} (${p.page})` : p.page}`)
       .join(", ");
     return {
       intent: "top_pages",
@@ -173,7 +231,7 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
   ) {
     const topBreakdown = data.topPages
       .slice(0, 3)
-      .map((p) => `${p.activeUsers} on ${p.page}`)
+      .map((p) => `${p.activeUsers} on ${p.path ? `${p.path} (${p.page})` : p.page}`)
       .join(", ");
     return {
       intent: "active_users",
@@ -186,6 +244,6 @@ export function resolveVoiceIntent(rawQuery: string, data: AnalyticsSnapshot): I
   // Fallback
   return {
     intent: "fallback",
-    answer: `Right now there are ${data.activeUsers} active users on your website, and ${data.todayVisitors} visitors today. You can ask about top pages, AVGC Lab, countries, devices, or traffic sources.`,
+    answer: `For ${dateRangeLabel}, ${data.siteName} has ${data.todayVisitors} visitors and ${data.todayPageViews} pageviews, with ${data.activeUsers} active users right now. You can ask about top pages, countries, cities, devices, or traffic sources.`,
   };
 }

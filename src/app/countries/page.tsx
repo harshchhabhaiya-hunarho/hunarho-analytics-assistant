@@ -6,7 +6,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Search } fro
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { WorldHeatMap } from "@/components/WorldHeatmap";
-import { DATE_PRESETS, type DatePreset } from "@/lib/dateRange";
+import { DATE_PRESETS } from "@/lib/dateRange";
+import { useSavedFilters } from "@/hooks/useSavedFilters";
 import { downloadCsv } from "@/lib/exportCsv";
 import { EngagementBadge, ShareCell } from "@/components/ReportTableHelpers";
 import { GlassSelect } from "@/components/GlassSelect";
@@ -26,11 +27,18 @@ function fmtDate(yyyymmdd: string): string {
 }
 
 export default function CountriesReportPage() {
-  const [selectedSite, setSelectedSite] = useState("avgc-hunarho");
+  const {
+    selectedSite,
+    setSelectedSite,
+    datePreset,
+    setDatePreset,
+    customStart,
+    setCustomStart,
+    customEnd,
+    setCustomEnd,
+    filtersReady,
+  } = useSavedFilters();
   const [sites, setSites] = useState<Array<{ id: string; name: string }>>([]);
-  const [datePreset, setDatePreset] = useState<DatePreset>("last_7_days");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
   const [rows, setRows] = useState<CountryDetailRow[]>([]);
   const [series, setSeries] = useState<CountryDailySeries>({
     dates: [],
@@ -42,26 +50,6 @@ export default function CountriesReportPage() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("hunarho-filters");
-      if (saved) {
-        const f = JSON.parse(saved) as {
-          selectedSite?: string;
-          datePreset?: DatePreset;
-          customStart?: string;
-          customEnd?: string;
-        };
-        if (f.selectedSite) setSelectedSite(f.selectedSite);
-        if (f.datePreset) setDatePreset(f.datePreset);
-        if (f.customStart) setCustomStart(f.customStart);
-        if (f.customEnd) setCustomEnd(f.customEnd);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const loadCountries = useCallback(async () => {
     setLoading(true);
@@ -89,8 +77,9 @@ export default function CountriesReportPage() {
   }, [selectedSite, datePreset, customStart, customEnd]);
 
   useEffect(() => {
+    if (!filtersReady) return;
     void loadCountries();
-  }, [loadCountries]);
+  }, [filtersReady, loadCountries]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

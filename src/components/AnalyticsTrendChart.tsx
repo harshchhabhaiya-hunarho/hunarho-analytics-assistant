@@ -73,8 +73,12 @@ export function AnalyticsTrendChart({
   const activePoint = hoverIdx !== null ? points[hoverIdx] : null;
   const prevPoint = hoverIdx !== null && hoverIdx > 0 ? points[hoverIdx - 1] : null;
   const hoverPct =
-    activePoint && prevPoint && prevPoint.v > 0
-      ? Math.round(((activePoint.v - prevPoint.v) / prevPoint.v) * 100)
+    activePoint && prevPoint
+      ? prevPoint.v > 0
+        ? Math.round(((activePoint.v - prevPoint.v) / prevPoint.v) * 100)
+        : activePoint.v > 0
+          ? 100
+          : 0
       : null;
 
   return (
