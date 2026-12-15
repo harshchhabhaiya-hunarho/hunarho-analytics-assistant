@@ -82,7 +82,7 @@ export function ExecutiveBriefCard({
   };
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-brand-primary/25 border-t-2 border-t-brand-primary bg-gradient-to-br from-[#cdd4fb]/[0.25] via-transparent to-[#ffc53a]/[0.10] dark:border-t-brand-primary/25 dark:from-transparent dark:to-transparent p-5">
+    <section className="glass-panel hover-card rounded-2xl border border-brand-primary/25 border-t-2 border-t-brand-primary bg-gradient-to-br from-[#cdd4fb]/[0.25] via-transparent to-[#ffc53a]/[0.10] dark:border-brand-primary/40 dark:border-t-brand-primary dark:from-[#36348E]/[0.22] dark:to-[#ffc53a]/[0.07] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-primary/15 text-brand-primary dark:text-brand-highlight">

@@ -186,7 +186,7 @@ function ChatContent() {
   return (
     <AuroraBackground className="overflow-x-hidden">
       <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/85 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 dark:border-t-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-2.5 shadow-lg">
+        <div className="glass-panel mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 dark:from-[#36348E]/28 dark:via-[#191c2b]/88 dark:to-[#ffc53a]/[0.08] px-4 py-2.5 shadow-lg">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
@@ -242,7 +242,7 @@ function ChatContent() {
                     key={prompt}
                     type="button"
                     onClick={() => void sendMessage(prompt, messages, sessionId)}
-                    className="glass-panel hover-pill rounded-full border border-brand-primary/20 bg-white/85 px-3.5 py-2 text-xs font-medium text-brand-primary/90 hover:border-brand-primary hover:bg-bg-accent-soft/45 dark:border-border-subtle dark:bg-transparent dark:font-normal dark:text-text-primary cursor-pointer"
+                    className="glass-panel hover-pill rounded-full border border-brand-primary/20 bg-white/85 px-3.5 py-2 text-xs font-medium text-brand-primary/90 hover:border-brand-primary hover:bg-bg-accent-soft/45 dark:border-brand-primary/30 dark:bg-[#232642]/80 dark:font-medium dark:text-[#cdd4fb] dark:hover:border-brand-highlight/60 dark:hover:text-white cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -263,7 +263,7 @@ function ChatContent() {
                 {m.answer ? (
                   <div className="space-y-2">
                     <div className="flex justify-start">
-                      <div className="glass-panel hover-card max-w-[88%] rounded-2xl rounded-bl-sm border border-border-subtle border-l-2 border-l-brand-primary/70 dark:border-l-border-subtle px-4 py-3 text-sm leading-relaxed text-text-primary">
+                      <div className="glass-panel hover-card max-w-[88%] rounded-2xl rounded-bl-sm border border-border-subtle border-l-2 border-l-brand-primary/70 dark:border-l-brand-primary/85 px-4 py-3 text-sm leading-relaxed text-text-primary">
                         {m.dateRangeLabel && (
                           <div className="mb-1.5 inline-flex items-center rounded-full bg-bg-primary/70 px-2.5 py-0.5 text-[10px] font-semibold text-text-muted">
                             {m.dateRangeLabel}
@@ -339,7 +339,7 @@ function ChatContent() {
 
         <form
           onSubmit={handleSubmit}
-          className="glass-panel sticky bottom-4 flex items-center gap-2 rounded-2xl border border-brand-primary/25 bg-white/90 dark:border-border-subtle dark:bg-transparent p-2.5 shadow-xl"
+          className="glass-panel sticky bottom-4 flex items-center gap-2 rounded-2xl border border-brand-primary/25 bg-white/90 dark:border-brand-primary/35 dark:bg-[#191c2b]/90 p-2.5 shadow-xl"
         >
           <input
             type="text"

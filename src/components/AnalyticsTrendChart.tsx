@@ -83,7 +83,7 @@ export function AnalyticsTrendChart({
       : null;
 
   return (
-    <section className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.20] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 sm:p-6 ${className}`}>
+    <section className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.20] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.18] dark:to-transparent p-5 sm:p-6 ${className}`}>
       {/* Top Metric Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-4">
         <div className="flex items-center gap-6">

@@ -90,7 +90,7 @@ function LiveContent() {
 
       {/* Top Live Header */}
       <div className="relative z-10 flex items-center justify-center pt-6">
-        <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-status-live/35 bg-gradient-to-r from-[#cdd4fb]/45 via-white/85 to-[#297757]/15 dark:border-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-1.5 text-xs font-semibold tracking-wide">
+        <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-status-live/35 bg-gradient-to-r from-[#cdd4fb]/45 via-white/85 to-[#297757]/15 dark:border-status-live/45 dark:from-[#36348E]/30 dark:via-[#191c2b]/88 dark:to-[#297757]/20 px-4 py-1.5 text-xs font-semibold tracking-wide">
           <span
             className={`h-2 w-2 rounded-full bg-status-live ${
               isListening ? "animate-pulse" : ""
@@ -146,7 +146,7 @@ function LiveContent() {
           }}
           className="flex flex-col items-center gap-2 cursor-pointer group"
         >
-          <span className="glass-panel hover-pill flex h-14 w-14 items-center justify-center rounded-full border border-brand-primary/25 bg-white/85 text-brand-primary dark:border-border-subtle dark:bg-transparent dark:text-text-primary group-hover:border-brand-primary">
+          <span className="glass-panel hover-pill flex h-14 w-14 items-center justify-center rounded-full border border-brand-primary/25 bg-white/85 text-brand-primary dark:border-brand-primary/40 dark:bg-[#232642]/85 dark:text-[#cdd4fb] group-hover:border-brand-primary">
             {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
           </span>
           <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>

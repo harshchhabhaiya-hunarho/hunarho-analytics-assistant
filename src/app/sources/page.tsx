@@ -161,7 +161,7 @@ export default function SourcesReportPage() {
   return (
     <AuroraBackground className="overflow-x-hidden">
       <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/18 dark:border-t-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-2.5 shadow-lg">
+        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/18 dark:from-[#36348E]/28 dark:via-[#191c2b]/88 dark:to-[#ffc53a]/[0.10] px-4 py-2.5 shadow-lg">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
@@ -211,7 +211,7 @@ export default function SourcesReportPage() {
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-3 py-6 sm:px-6 sm:py-8">
-        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.07] dark:to-transparent p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Sessions by Source / Medium over time</h2>
             <span className="text-xs text-text-muted">
@@ -365,7 +365,7 @@ export default function SourcesReportPage() {
           </div>
         </section>
 
-        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.16] dark:to-transparent p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />

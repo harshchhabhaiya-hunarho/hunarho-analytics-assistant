@@ -75,7 +75,7 @@ export function WorldHeatMap({ countries }: WorldHeatMapProps) {
               className={
                 p.count > 0
                   ? "stroke-bg-surface stroke-[0.5] transition-all duration-200 hover:brightness-110 hover:stroke-[1.1] cursor-pointer"
-                  : "text-[#cdd4fb]/85 dark:text-text-muted/15 stroke-bg-surface/70 dark:stroke-bg-surface/40 stroke-[0.45] transition-colors duration-200 hover:text-brand-primary/35 dark:hover:text-text-muted/35"
+                  : "text-[#cdd4fb]/85 dark:text-[#cdd4fb]/16 stroke-bg-surface/70 dark:stroke-bg-surface/40 stroke-[0.45] transition-colors duration-200 hover:text-brand-primary/35 dark:hover:text-[#cdd4fb]/35"
               }
             />
           );

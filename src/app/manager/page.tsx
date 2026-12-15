@@ -106,10 +106,23 @@ export default function ManagerExecutivePage() {
     ? calcPctChange(snapshot.todayPageViews, snapshot.prevPageViews)
     : undefined;
 
+  const handlePrintPdf = useCallback(() => {
+    const prevTitle = document.title;
+    const siteSlug = (snapshot?.siteName ?? "All Websites").replace(/[^a-zA-Z0-9]+/g, "_");
+    const rangeSlug = rangeLabel.replace(/[^a-zA-Z0-9]+/g, "_");
+    document.title = `Hunarho_Insights_${siteSlug}_${rangeSlug}`;
+    const restore = () => {
+      document.title = prevTitle;
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
+    window.print();
+  }, [snapshot?.siteName, rangeLabel]);
+
   return (
-    <AuroraBackground className="overflow-x-hidden">
+    <AuroraBackground className="overflow-x-hidden print:overflow-visible">
       {/* Header */}
-      <header className="sticky top-0 z-30 w-full border-b border-border-subtle border-t-2 border-t-brand-primary/85 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:border-t-0 dark:from-transparent dark:via-transparent dark:to-transparent dark:bg-bg-surface/75">
+      <header className="no-print sticky top-0 z-30 w-full border-b border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:from-[#36348E]/28 dark:via-[#191c2b]/88 dark:to-[#ffc53a]/[0.08]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-4">
             <Link href="/" className="flex min-w-0 items-center gap-2.5">
@@ -161,7 +174,7 @@ export default function ManagerExecutivePage() {
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrintPdf}
               title="Save / Print Executive PDF Report"
               className="hover-pill inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-primary px-3 text-xs font-semibold text-white hover:opacity-95 cursor-pointer"
             >
@@ -191,11 +204,45 @@ export default function ManagerExecutivePage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-3 py-6 sm:px-6 sm:py-8">
+      <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-3 py-6 sm:px-6 sm:py-8 print:max-w-none print:space-y-4 print:px-0 print:py-0">
+        {/* Print-Only PDF Executive Masthead */}
+        <div className="hidden items-center justify-between border-b-2 border-[#36348E] pb-3 print:flex">
+          <div className="flex items-center gap-3">
+            <img
+              src="/hunarho_small_logo.png"
+              alt="Hunarho Logo"
+              className="h-9 w-9 rounded-lg object-contain"
+            />
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-[#1f2333]">
+                Hunarho Analytics — Insights Report
+              </h1>
+              <p className="text-xs text-[#55596b]">
+                Property: <strong className="text-[#36348E]">{snapshot?.siteName ?? "All Websites"}</strong>
+                {" • "}
+                Range:{" "}
+                <strong>
+                  {datePreset === "custom" && customStart && customEnd
+                    ? `${customStart} to ${customEnd}`
+                    : rangeLabel}
+                </strong>
+              </p>
+            </div>
+          </div>
+          <div className="text-right text-[11px] text-[#55596b]">
+            <p className="font-semibold text-[#297757]">
+              {snapshot?.isDemo ? "Demo Snapshot" : "GA4 Live Data"}
+            </p>
+            <p>
+              Generated {new Date().toLocaleDateString()} {lastUpdated ? `at ${lastUpdated}` : ""}
+            </p>
+          </div>
+        </div>
+
         {/* Executive KPI Strip */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 print:grid-cols-4 print:gap-3">
           <div
-            className={`glass-panel hover-card rounded-2xl border border-status-live/35 bg-gradient-to-br from-[#297757]/[0.08] via-transparent to-transparent dark:border-status-live/30 dark:from-transparent p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}
+            className={`glass-panel hover-card rounded-2xl border border-status-live/35 bg-gradient-to-br from-[#297757]/[0.08] via-transparent to-transparent dark:border-status-live/40 dark:from-[#297757]/[0.13] p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
@@ -214,7 +261,7 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}
+            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.18] p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
@@ -240,7 +287,7 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}
+            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.18] p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
@@ -266,7 +313,7 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-brand-primary/30 dark:from-transparent p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}
+            className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.08] p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
@@ -297,7 +344,7 @@ export default function ManagerExecutivePage() {
         />
 
         {/* Audience Quality & Key Events Funnel */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-3">
           <AudienceQualityCard snapshot={snapshot} rangeLabel={rangeLabel} />
           <KeyEventsFunnelCard snapshot={snapshot} rangeLabel={rangeLabel} />
         </section>

@@ -117,7 +117,7 @@ export function DateRangesLiveTable({
   };
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.16] dark:to-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CalendarRange className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
@@ -129,7 +129,7 @@ export function DateRangesLiveTable({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="no-print flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-status-live/15 px-2.5 py-1 text-[10px] font-semibold text-status-live">
             <span className="h-1.5 w-1.5 rounded-full bg-status-live animate-pulse" />
             Live{lastSynced ? ` • ${lastSynced}` : ""}
@@ -157,8 +157,8 @@ export function DateRangesLiveTable({
         </div>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-xs">
+      <div className="mt-4 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[760px] text-left text-xs print:min-w-0 print:text-[10px]">
           <thead>
             <tr className="border-b border-border-subtle text-[10px] font-semibold uppercase tracking-wider text-text-muted">
               <th className="py-2.5 pl-3 pr-3">Date Filter</th>

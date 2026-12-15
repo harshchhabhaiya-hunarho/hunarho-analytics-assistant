@@ -44,7 +44,7 @@ export function PeakHoursHeatmap({ cells, rangeLabel }: PeakHoursHeatmapProps) {
   }, [cells]);
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/90 bg-gradient-to-br from-[#ffc53a]/[0.10] via-transparent to-[#cdd4fb]/[0.14] dark:border-t-border-subtle dark:from-transparent dark:to-transparent p-5">
+    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/90 bg-gradient-to-br from-[#ffc53a]/[0.10] via-transparent to-[#cdd4fb]/[0.14] dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.06] dark:to-[#36348E]/[0.14] p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Flame className="h-4 w-4 text-brand-highlight" />
@@ -61,8 +61,8 @@ export function PeakHoursHeatmap({ cells, rangeLabel }: PeakHoursHeatmapProps) {
         </div>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
-        <div className="min-w-[540px] space-y-1.5">
+      <div className="mt-4 overflow-x-auto print:overflow-visible">
+        <div className="min-w-[540px] space-y-1.5 print:min-w-0">
           {/* Hour Header */}
           <div className="grid grid-cols-[40px_repeat(24,minmax(0,1fr))] gap-1 text-[9px] text-text-muted">
             <span />
@@ -103,8 +103,8 @@ export function PeakHoursHeatmap({ cells, rangeLabel }: PeakHoursHeatmapProps) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
-        <span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted print:justify-end">
+        <span className="print:hidden">
           {hovered
             ? `${DAY_NAMES[hovered.dayOfWeek]} at ${formatHour(hovered.hour)}: ${hovered.activeUsers} active users`
             : "Hover over any time slot to inspect activity"}

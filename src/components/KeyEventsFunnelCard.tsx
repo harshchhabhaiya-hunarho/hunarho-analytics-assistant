@@ -24,7 +24,7 @@ export function KeyEventsFunnelCard({ snapshot, rangeLabel }: KeyEventsFunnelCar
     visitors > 0 ? ((contactViews / visitors) * 100).toFixed(1) : "0.0";
 
   return (
-    <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+    <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.07] dark:to-transparent p-5">
       <div>
         <div className="flex items-center justify-between">
           <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
