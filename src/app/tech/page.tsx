@@ -82,8 +82,8 @@ export default function TechReportPage() {
     const engagedSessions = activeRows.reduce((a, r) => a + r.engagedSessions, 0);
     const eventCount = activeRows.reduce((a, r) => a + r.eventCount, 0);
     const avgEngRate =
-      activeRows.length > 0
-        ? (activeRows.reduce((a, r) => a + r.engagementRate, 0) / activeRows.length) * 100
+      activeUsers > 0
+        ? (activeRows.reduce((a, r) => a + r.engagementRate * r.activeUsers, 0) / activeUsers) * 100
         : 0;
     const avgSec =
       activeUsers > 0
@@ -189,7 +189,7 @@ export default function TechReportPage() {
             return (
               <div
                 key={card.key}
-                className="glass-panel rounded-2xl border border-border-subtle p-5"
+                className="glass-panel hover-card rounded-2xl border border-border-subtle p-5"
               >
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold">{card.title}</h2>
@@ -230,7 +230,7 @@ export default function TechReportPage() {
         </section>
 
         {/* Tabbed Detail Table */}
-        <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               {(
@@ -271,7 +271,7 @@ export default function TechReportPage() {
                 type="button"
                 onClick={handleExport}
                 disabled={filtered.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary disabled:opacity-40 transition cursor-pointer"
+                className="hover-pill inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary disabled:opacity-40 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
@@ -324,7 +324,7 @@ export default function TechReportPage() {
                 {filtered.map((row, idx) => (
                   <tr
                     key={`${row.name}-${idx}`}
-                    className="hover:bg-bg-accent-soft/20 transition-colors"
+                    className="transition-colors duration-150 hover:bg-brand-primary/[0.06] dark:hover:bg-white/[0.04]"
                   >
                     <td className="py-3 pl-4 pr-2 text-[11px] text-text-muted tabular-nums">
                       {idx + 1}

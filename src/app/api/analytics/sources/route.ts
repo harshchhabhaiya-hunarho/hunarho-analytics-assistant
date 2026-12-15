@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveDateRange } from "@/lib/dateRange";
+import { expandGaDateKeys, resolveDateRange } from "@/lib/dateRange";
 import { getOAuthClient, isUnset } from "@/lib/ga4";
 import { getConfiguredSites, getSiteById } from "@/lib/sites";
 
@@ -104,6 +104,7 @@ export async function GET(req: NextRequest) {
             prev.newUsers += newUsers;
             prev.engagedSessions += engagedSessions;
             prev.eventCount += eventCount;
+            prev.engagementRate = totalSess > 0 ? prev.engagedSessions / totalSess : 0;
             prev.avgEngagementSeconds =
               totalSess > 0
                 ? Math.round(
@@ -139,7 +140,9 @@ export async function GET(req: NextRequest) {
     );
 
     const rows = Array.from(rowMap.values()).sort((a, b) => b.sessions - a.sessions);
-    const dates = Array.from(dailyTotalMap.keys()).sort();
+    const expectedDates = expandGaDateKeys(dateRange);
+    const dates =
+      expectedDates.length > 0 ? expectedDates : Array.from(dailyTotalMap.keys()).sort();
     const total = dates.map((d) => dailyTotalMap.get(d) ?? 0);
 
     const top5Names = rows.slice(0, 5).map((r) => r.source);

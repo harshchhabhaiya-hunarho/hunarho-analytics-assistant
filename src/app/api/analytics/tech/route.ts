@@ -59,16 +59,20 @@ export async function GET(req: NextRequest) {
 
         const prev = map.get(name);
         if (prev) {
-          const totalUsers = prev.activeUsers + activeUsers;
+          const prevUsers = prev.activeUsers;
+          const totalUsers = prevUsers + activeUsers;
           prev.activeUsers = totalUsers;
           prev.newUsers += newUsers;
           prev.engagedSessions += engagedSessions;
           prev.eventCount += eventCount;
+          prev.engagementRate =
+            totalUsers > 0
+              ? (prev.engagementRate * prevUsers + engagementRate * activeUsers) / totalUsers
+              : 0;
           prev.avgEngagementSeconds =
             totalUsers > 0
               ? Math.round(
-                  (prev.avgEngagementSeconds * (totalUsers - activeUsers) + durationSec) /
-                    totalUsers
+                  (prev.avgEngagementSeconds * prevUsers + durationSec) / totalUsers
                 )
               : 0;
         } else {

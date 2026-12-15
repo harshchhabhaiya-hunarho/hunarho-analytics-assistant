@@ -44,7 +44,7 @@ export function GlassSelect({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={ariaLabel}
-        className="glass-panel inline-flex items-center gap-2 rounded-xl border border-border-subtle px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary transition cursor-pointer"
+        className="glass-panel hover-pill inline-flex items-center gap-2 rounded-xl border border-border-subtle px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary cursor-pointer"
       >
         <span>{activeLabel}</span>
         <ChevronDown
@@ -68,10 +68,10 @@ export function GlassSelect({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition-all duration-150 cursor-pointer ${
                   active
                     ? "bg-brand-primary text-white font-semibold"
-                    : "text-text-primary hover:bg-bg-accent-soft/50"
+                    : "text-text-primary hover:bg-bg-accent-soft/50 hover:pl-3"
                 }`}
               >
                 <span className="whitespace-nowrap">{opt.label}</span>

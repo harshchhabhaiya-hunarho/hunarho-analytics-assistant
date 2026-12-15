@@ -6,6 +6,7 @@ import { ArrowLeft, Database, Globe, Plus, RefreshCw, Trash2 } from "lucide-reac
 import type { AnalyticsSnapshot } from "@/lib/ga4";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { GlassSelect } from "@/components/GlassSelect";
+import { useValueFlash } from "@/hooks/useValueFlash";
 
 interface HistoryRecord extends AnalyticsSnapshot {
   _id?: string;
@@ -66,6 +67,18 @@ export default function DetailedAnalyticsPage() {
     await fetch("/api/analytics/history?demo=true", { method: "DELETE" });
     await loadData();
   };
+
+  const ratioVal =
+    snapshot && snapshot.todayVisitors > 0
+      ? Number((snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1))
+      : snapshot
+        ? 0
+        : undefined;
+
+  const activeUsersFlash = useValueFlash(snapshot?.activeUsers);
+  const visitorsFlash = useValueFlash(snapshot?.todayVisitors);
+  const pageViewsFlash = useValueFlash(snapshot?.todayPageViews);
+  const ratioFlash = useValueFlash(ratioVal);
 
   const maxPages = Math.max(...(snapshot?.topPages.map((x) => x.activeUsers) ?? [1]), 1);
   const maxCountries = Math.max(...(snapshot?.topCountries.map((x) => x.activeUsers) ?? [1]), 1);
@@ -134,7 +147,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* KPI Summary */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          <div className="glass-panel rounded-2xl border border-status-live/30 p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+          <div className={`glass-panel hover-card rounded-2xl border border-status-live/30 p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Active Users
@@ -144,36 +157,36 @@ export default function DetailedAnalyticsPage() {
                 Live
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className={`mt-2.5 text-2xl font-semibold tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${activeUsersFlash.textFlashClass}`}>
               {snapshot?.activeUsers?.toLocaleString() ?? "—"}
             </p>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Today&apos;s Visitors
               </span>
               <span className="text-[10px] text-text-muted">Unique</span>
             </div>
-            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className={`mt-2.5 text-2xl font-semibold tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${visitorsFlash.textFlashClass}`}>
               {snapshot?.todayVisitors?.toLocaleString() ?? "—"}
             </p>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Pageviews
               </span>
               <span className="text-[10px] text-text-muted">Views</span>
             </div>
-            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className={`mt-2.5 text-2xl font-semibold tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${pageViewsFlash.textFlashClass}`}>
               {snapshot?.todayPageViews?.toLocaleString() ?? "—"}
             </p>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-brand-primary/30 p-4 sm:p-5 hover:-translate-y-0.5 transition-all">
+          <div className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Pages / Visitor
@@ -182,7 +195,7 @@ export default function DetailedAnalyticsPage() {
                 Engagement
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            <p className={`mt-2.5 text-2xl font-semibold tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${ratioFlash.textFlashClass}`}>
               {snapshot && snapshot.todayVisitors > 0
                 ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
                 : "—"}
@@ -192,7 +205,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* Websites Overview (when All Websites selected) */}
         {selectedSite === "all" && snapshot?.siteBreakdown && (
-          <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
                 <Globe className="h-4 w-4 text-status-live" />
@@ -225,7 +238,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* Detailed Breakdowns */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Top Active Pages</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -257,7 +270,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Top Countries</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-status-live">
@@ -265,7 +278,7 @@ export default function DetailedAnalyticsPage() {
               </span>
             </div>
             <div className="mt-4 space-y-3">
-              {(snapshot?.topCountries ?? []).map((c) => {
+              {(snapshot?.topCountries ?? []).slice(0, 8).map((c) => {
                 const pct = Math.round((c.activeUsers / maxCountries) * 100);
                 return (
                   <div key={c.country} className="space-y-1">
@@ -282,7 +295,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Traffic Sources</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -307,7 +320,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Devices</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -334,7 +347,7 @@ export default function DetailedAnalyticsPage() {
         </section>
 
         {/* 30-Minute MongoDB Snapshot History */}
-        <section className="glass-panel rounded-2xl border border-border-subtle p-5 sm:p-6">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />

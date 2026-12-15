@@ -190,7 +190,7 @@ function ChatContent() {
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary transition sm:px-3"
+              className="hover-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary cursor-pointer sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Dashboard</span>
@@ -207,7 +207,7 @@ function ChatContent() {
                 type="button"
                 onClick={exportTranscript}
                 title="Export chat transcript"
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary transition cursor-pointer sm:px-3"
+                className="hover-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary cursor-pointer sm:px-3"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Export</span>
@@ -216,7 +216,7 @@ function ChatContent() {
             <button
               type="button"
               onClick={startNewChat}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-brand-primary px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 transition cursor-pointer sm:gap-1.5 sm:px-3"
+              className="hover-pill inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-brand-primary px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 cursor-pointer sm:gap-1.5 sm:px-3"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New Chat</span>
@@ -242,7 +242,7 @@ function ChatContent() {
                     key={prompt}
                     type="button"
                     onClick={() => void sendMessage(prompt, messages, sessionId)}
-                    className="glass-panel rounded-full border border-border-subtle px-3.5 py-2 text-xs text-text-primary transition hover:border-brand-primary hover:bg-bg-accent-soft/40 cursor-pointer"
+                    className="glass-panel hover-pill rounded-full border border-border-subtle px-3.5 py-2 text-xs text-text-primary hover:border-brand-primary hover:bg-bg-accent-soft/40 cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -263,7 +263,7 @@ function ChatContent() {
                 {m.answer ? (
                   <div className="space-y-2">
                     <div className="flex justify-start">
-                      <div className="glass-panel max-w-[88%] rounded-2xl rounded-bl-sm border border-border-subtle px-4 py-3 text-sm leading-relaxed text-text-primary">
+                      <div className="glass-panel hover-card max-w-[88%] rounded-2xl rounded-bl-sm border border-border-subtle px-4 py-3 text-sm leading-relaxed text-text-primary">
                         {m.dateRangeLabel && (
                           <div className="mb-1.5 inline-flex items-center rounded-full bg-bg-primary/70 px-2.5 py-0.5 text-[10px] font-semibold text-text-muted">
                             {m.dateRangeLabel}
@@ -311,7 +311,7 @@ function ChatContent() {
                             key={q}
                             type="button"
                             onClick={() => void sendMessage(q, messages, sessionId)}
-                            className="rounded-full border border-border-subtle bg-bg-surface/70 px-3 py-1.5 text-[11px] font-medium text-text-muted transition hover:border-brand-primary hover:text-text-primary cursor-pointer"
+                            className="hover-pill rounded-full border border-border-subtle bg-bg-surface/70 px-3 py-1.5 text-[11px] font-medium text-text-muted hover:border-brand-primary hover:text-text-primary cursor-pointer"
                           >
                             {q}
                           </button>

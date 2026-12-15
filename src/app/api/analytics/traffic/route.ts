@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { OAuth2Client } from "google-auth-library";
-import { resolveDateRange } from "@/lib/dateRange";
+import { expandGaDateKeys, resolveDateRange } from "@/lib/dateRange";
 import { getConfiguredSites, getSiteById } from "@/lib/sites";
 
 export interface ChannelDetailRow {
@@ -114,6 +114,7 @@ export async function GET(req: NextRequest) {
             prev.sessions = totalSess;
             prev.engagedSessions += engagedSessions;
             prev.eventCount += eventCount;
+            prev.engagementRate = totalSess > 0 ? prev.engagedSessions / totalSess : 0;
             prev.eventsPerSession =
               totalSess > 0 ? Number((prev.eventCount / totalSess).toFixed(2)) : 0;
             prev.avgEngagementSeconds =
@@ -150,7 +151,9 @@ export async function GET(req: NextRequest) {
     );
 
     const rows = Array.from(rowMap.values()).sort((a, b) => b.sessions - a.sessions);
-    const dates = Array.from(dailyTotalMap.keys()).sort();
+    const expectedDates = expandGaDateKeys(dateRange);
+    const dates =
+      expectedDates.length > 0 ? expectedDates : Array.from(dailyTotalMap.keys()).sort();
     const total = dates.map((d) => dailyTotalMap.get(d) ?? 0);
 
     const top5Names = rows.slice(0, 5).map((r) => r.channel);

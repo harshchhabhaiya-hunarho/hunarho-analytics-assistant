@@ -1,6 +1,7 @@
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { OAuth2Client } from "google-auth-library";
 import { getConfiguredSites, getSiteById } from "./sites";
+import { expandGaDateKeys, getPreviousDateRange } from "./dateRange";
 
 export interface PageMetric {
   page: string;
@@ -63,6 +64,8 @@ export interface AnalyticsSnapshot {
   activeUsers: number;
   todayVisitors: number;
   todayPageViews: number;
+  prevVisitors?: number;
+  prevPageViews?: number;
   topPages: PageMetric[];
   topCountries: CountryMetric[];
   topSources: SourceMetric[];
@@ -152,8 +155,9 @@ export async function fetchAnalyticsSnapshot(
   }
 
   const property = `properties/${ga.propertyId}`;
+  const prevDateRange = getPreviousDateRange(dateRange);
 
-  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport] =
+  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, prevReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport] =
     await Promise.all([
       ga.client.runRealtimeReport({
         property,
@@ -172,7 +176,7 @@ export async function fetchAnalyticsSnapshot(
         dateRanges: [dateRange],
         dimensions: [{ name: "country" }],
         metrics: [{ name: "activeUsers" }],
-        limit: 8,
+        limit: 100,
       }),
       ga.client.runReport({
         property,
@@ -183,6 +187,11 @@ export async function fetchAnalyticsSnapshot(
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
+        metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [prevDateRange],
         metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
       }),
       ga.client.runReport({
@@ -232,6 +241,8 @@ export async function fetchAnalyticsSnapshot(
   const activeUsers = Number(realtimeOverview[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const todayVisitors = Number(todayReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const todayPageViews = Number(todayReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
+  const prevVisitors = Number(prevReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
+  const prevPageViews = Number(prevReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
 
   const pageMap = new Map<string, PageMetric>();
   for (const row of pagesReport[0]?.rows ?? []) {
@@ -262,7 +273,7 @@ export async function fetchAnalyticsSnapshot(
       const label = isUnset(raw) ? "Private / Undetected Country" : raw!.trim();
       return { key: label, value: Number(row.metricValues?.[0]?.value ?? 0) };
     }),
-    6,
+    100,
     (country, activeUsers) => ({ country, activeUsers })
   );
 
@@ -306,10 +317,24 @@ export async function fetchAnalyticsSnapshot(
     sessions: Number(row.metricValues?.[0]?.value ?? 0),
   }));
 
-  const dailyTrend: DailyTrendPoint[] = (dailyTrendReport[0]?.rows ?? []).map((row) => ({
-    date: row.dimensionValues?.[0]?.value || "",
-    visitors: Number(row.metricValues?.[0]?.value ?? 0),
-    pageViews: Number(row.metricValues?.[1]?.value ?? 0),
+  const rawTrendMap = new Map<string, { visitors: number; pageViews: number }>();
+  for (const row of dailyTrendReport[0]?.rows ?? []) {
+    const dateKey = row.dimensionValues?.[0]?.value || "";
+    if (!dateKey) continue;
+    rawTrendMap.set(dateKey, {
+      visitors: Number(row.metricValues?.[0]?.value ?? 0),
+      pageViews: Number(row.metricValues?.[1]?.value ?? 0),
+    });
+  }
+  const expectedDateKeys = expandGaDateKeys(dateRange);
+  const orderedTrendKeys =
+    expectedDateKeys.length > 0
+      ? expectedDateKeys
+      : Array.from(rawTrendMap.keys()).sort();
+  const dailyTrend: DailyTrendPoint[] = orderedTrendKeys.map((date) => ({
+    date,
+    visitors: rawTrendMap.get(date)?.visitors ?? 0,
+    pageViews: rawTrendMap.get(date)?.pageViews ?? 0,
   }));
 
   const topBrowsers: BrowserMetric[] = aggregateByKey(
@@ -341,6 +366,8 @@ export async function fetchAnalyticsSnapshot(
     activeUsers,
     todayVisitors,
     todayPageViews,
+    prevVisitors,
+    prevPageViews,
     topPages,
     topCountries,
     topSources,
@@ -371,6 +398,8 @@ async function fetchAllWebsitesSnapshot(
   let activeUsers = 0;
   let todayVisitors = 0;
   let todayPageViews = 0;
+  let prevVisitors = 0;
+  let prevPageViews = 0;
   let allDemo = true;
 
   for (const snap of snapshots) {
@@ -378,6 +407,8 @@ async function fetchAllWebsitesSnapshot(
     activeUsers += snap.activeUsers;
     todayVisitors += snap.todayVisitors;
     todayPageViews += snap.todayPageViews;
+    prevVisitors += snap.prevVisitors ?? 0;
+    prevPageViews += snap.prevPageViews ?? 0;
 
     for (const p of snap.topPages) {
       const key = `${snap.siteName}: ${p.page}::${p.path ?? ""}`;
@@ -423,13 +454,15 @@ async function fetchAllWebsitesSnapshot(
     activeUsers,
     todayVisitors,
     todayPageViews,
+    prevVisitors,
+    prevPageViews,
     topPages: Array.from(pageMap.values())
       .sort((a, b) => b.activeUsers - a.activeUsers)
       .slice(0, 8),
     topCountries: Array.from(countryMap.entries())
       .map(([country, activeUsers]) => ({ country, activeUsers }))
       .sort((a, b) => b.activeUsers - a.activeUsers)
-      .slice(0, 6),
+      .slice(0, 100),
     topSources: Array.from(sourceMap.entries())
       .map(([source, sessions]) => ({ source, sessions }))
       .sort((a, b) => b.sessions - a.sessions)

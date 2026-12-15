@@ -52,6 +52,8 @@ export function buildAnalyticsPrompt(
     realtimeActiveUsersLast30Min: snapshot.activeUsers,
     totalVisitorsInSelectedRange: snapshot.todayVisitors,
     totalPageViewsInSelectedRange: snapshot.todayPageViews,
+    previousPeriodVisitors: snapshot.prevVisitors,
+    previousPeriodPageViews: snapshot.prevPageViews,
     avgPagesPerVisitor,
     peakDayInTrend: peakDay,
     topPages: snapshot.topPages.slice(0, 8),

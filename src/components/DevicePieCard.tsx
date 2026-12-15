@@ -70,10 +70,13 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
       const startAngle = currentAngle;
       const endAngle = currentAngle + sweep;
       currentAngle = endAngle;
+      const exactPct = share * 100;
+      const pctLabel = exactPct.toFixed(1).replace(/\.0$/, "");
       return {
         ...d,
         idx,
-        pct: Math.round(share * 100),
+        pct: exactPct,
+        pctLabel,
         startAngle,
         endAngle,
         sweep,
@@ -86,7 +89,7 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
 
   return (
     <div
-      className={`glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5 ${className}`}
+      className={`glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5 ${className}`}
     >
       <div>
         <div className="flex items-center justify-between">
@@ -142,6 +145,11 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
                       d={dPath}
                       fill={s.color}
                       opacity={hoverIdx !== null && !isHovered ? 0.45 : 1}
+                      style={
+                        isHovered
+                          ? { filter: `drop-shadow(0 0 8px ${s.color}88)` }
+                          : undefined
+                      }
                       className="cursor-pointer transition-all duration-200"
                       onMouseEnter={() => setHoverIdx(s.idx)}
                       onMouseLeave={() => setHoverIdx(null)}
@@ -153,7 +161,7 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
               {/* Center Metric Readout */}
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="text-xl font-semibold leading-none tabular-nums">
-                  {activeSlice ? `${activeSlice.pct}%` : totalUsers.toLocaleString()}
+                  {activeSlice ? `${activeSlice.pctLabel}%` : totalUsers.toLocaleString()}
                 </span>
                 <span className="mt-1 max-w-[74px] truncate text-[10px] font-medium capitalize text-text-muted">
                   {activeSlice ? activeSlice.device : "Total users"}
@@ -186,7 +194,7 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
                   </span>
                   <span className="font-semibold tabular-nums text-text-primary">
                     {s.activeUsers.toLocaleString()}{" "}
-                    <span className="text-text-muted">({s.pct}%)</span>
+                    <span className="text-text-muted">({s.pctLabel}%)</span>
                   </span>
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-bg-primary">
@@ -205,9 +213,10 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
         <span>{rangeLabel}</span>
         <Link
           href="/tech"
-          className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+          className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
         >
-          View tech →
+          <span>View tech</span>
+          <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
         </Link>
       </div>
     </div>

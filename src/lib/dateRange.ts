@@ -212,3 +212,84 @@ export function detectDateRangeFromQuery(
 
   return null;
 }
+
+function parseGaDateString(value: string, today: Date): Date {
+  if (value === "today") return new Date(today);
+  if (value === "yesterday") {
+    const d = new Date(today);
+    d.setDate(d.getDate() - 1);
+    return d;
+  }
+  const daysAgoMatch = value.match(/^(\d+)daysAgo$/i);
+  if (daysAgoMatch) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - Number(daysAgoMatch[1]));
+    return d;
+  }
+  const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+  }
+  return new Date(today);
+}
+
+/**
+ * Returns the equal-length preceding date range immediately before `range`
+ * so GA4 KPI percentages compare period-over-period totals accurately.
+ */
+export function getPreviousDateRange(range: {
+  startDate: string;
+  endDate: string;
+}): { startDate: string; endDate: string } {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = parseGaDateString(range.startDate, today);
+  const end = parseGaDateString(range.endDate, today);
+  const spanDays = Math.max(
+    1,
+    Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+  );
+
+  const prevEnd = new Date(start);
+  prevEnd.setDate(prevEnd.getDate() - 1);
+  const prevStart = new Date(prevEnd);
+  prevStart.setDate(prevStart.getDate() - (spanDays - 1));
+
+  return { startDate: fmt(prevStart), endDate: fmt(prevEnd) };
+}
+
+/**
+ * Generates an ordered list of GA4 YYYYMMDD date keys covering every day in `range`
+ * (up to 366 days) so days with zero visitors are preserved cleanly on charts.
+ */
+export function expandGaDateKeys(range: {
+  startDate: string;
+  endDate: string;
+}): string[] {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = parseGaDateString(range.startDate, today);
+  const end = parseGaDateString(range.endDate, today);
+  if (end < start) return [];
+
+  const spanDays = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  if (spanDays > 366) return [];
+
+  const keys: string[] = [];
+  const cur = new Date(start);
+  for (let i = 0; i < spanDays; i++) {
+    keys.push(fmt(cur).replace(/-/g, ""));
+    cur.setDate(cur.getDate() + 1);
+  }
+  return keys;
+}
+
+/**
+ * Rounds chart Y-axis maximum up to an even integer >= 2 so 3-line grid ticks
+ * ([0, max / 2, max]) are always exact distinct whole numbers.
+ */
+export function niceChartMax(rawMax: number): number {
+  if (rawMax <= 1) return 2;
+  const ceilInt = Math.ceil(rawMax);
+  return ceilInt % 2 === 0 ? ceilInt : ceilInt + 1;
+}

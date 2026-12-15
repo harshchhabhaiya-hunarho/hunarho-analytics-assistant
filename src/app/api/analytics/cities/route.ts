@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { OAuth2Client } from "google-auth-library";
-import { resolveDateRange } from "@/lib/dateRange";
+import { expandGaDateKeys, resolveDateRange } from "@/lib/dateRange";
 import { getConfiguredSites, getSiteById } from "@/lib/sites";
 
 export interface CityDetailRow {
@@ -120,16 +120,20 @@ export async function GET(req: NextRequest) {
           const key = `${city}::${country}`;
           const prev = rowMap.get(key);
           if (prev) {
-            const totalUsers = prev.activeUsers + activeUsers;
+            const prevUsers = prev.activeUsers;
+            const totalUsers = prevUsers + activeUsers;
             prev.activeUsers = totalUsers;
             prev.newUsers += newUsers;
             prev.engagedSessions += engagedSessions;
             prev.eventCount += eventCount;
+            prev.engagementRate =
+              totalUsers > 0
+                ? (prev.engagementRate * prevUsers + engagementRate * activeUsers) / totalUsers
+                : 0;
             prev.avgEngagementSeconds =
               totalUsers > 0
                 ? Math.round(
-                    (prev.avgEngagementSeconds * (totalUsers - activeUsers) + durationSec) /
-                      totalUsers
+                    (prev.avgEngagementSeconds * prevUsers + durationSec) / totalUsers
                   )
                 : 0;
           } else {
@@ -161,7 +165,9 @@ export async function GET(req: NextRequest) {
     );
 
     const rows = Array.from(rowMap.values()).sort((a, b) => b.activeUsers - a.activeUsers);
-    const dates = Array.from(dailyTotalMap.keys()).sort();
+    const expectedDates = expandGaDateKeys(dateRange);
+    const dates =
+      expectedDates.length > 0 ? expectedDates : Array.from(dailyTotalMap.keys()).sort();
     const total = dates.map((d) => dailyTotalMap.get(d) ?? 0);
 
     const top5CityNames = rows

@@ -146,7 +146,7 @@ function LiveContent() {
           }}
           className="flex flex-col items-center gap-2 cursor-pointer group"
         >
-          <span className="glass-panel flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary transition group-hover:scale-105">
+          <span className="glass-panel hover-pill flex h-14 w-14 items-center justify-center rounded-full border border-border-subtle text-text-primary group-hover:border-brand-primary">
             {isListening ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
           </span>
           <span className="text-xs text-text-muted">{isListening ? "Hold" : "Resume"}</span>
@@ -161,7 +161,7 @@ function LiveContent() {
           }}
           className="flex flex-col items-center gap-2 cursor-pointer group"
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105 group-hover:bg-red-500">
+          <span className="hover-pill flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg group-hover:bg-red-500">
             <X className="h-6 w-6" />
           </span>
           <span className="text-xs text-text-muted">End</span>

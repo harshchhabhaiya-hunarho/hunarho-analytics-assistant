@@ -19,6 +19,7 @@ import {
 import type { AnalyticsSnapshot } from "@/lib/ga4";
 import { DATE_PRESETS } from "@/lib/dateRange";
 import { useSavedFilters } from "@/hooks/useSavedFilters";
+import { useValueFlash } from "@/hooks/useValueFlash";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { WorldHeatMap } from "../components/WorldHeatmap";
 import { DateRangePicker } from "../components/DateRangePicker";
@@ -43,26 +44,35 @@ interface SiteOption {
 
 const CHAT_STORAGE_KEY = "hunarho-chat-history";
 
+function calcPctChange(current: number, previous?: number): number | undefined {
+  if (previous === undefined) return undefined;
+  if (previous > 0) return Math.round(((current - previous) / previous) * 100);
+  return current > 0 ? 100 : 0;
+}
+
 function Sparkline({
   values,
   fallback = 0,
   height = 34,
+  changePct,
 }: {
   values: number[];
   fallback?: number;
   height?: number;
+  changePct?: number;
 }) {
   const series = values.length >= 2 ? values : [fallback, fallback];
   const current = series[series.length - 1];
   const past = series[series.length - 2];
-  const isUp = current >= past;
-  const strokeColor = isUp ? "#38a176" : "#ef4444";
-  const pct =
+  const computedPct =
     past > 0
       ? Math.round(((current - past) / past) * 100)
       : current > 0
         ? 100
         : 0;
+  const pct = changePct !== undefined ? changePct : computedPct;
+  const isUp = pct >= 0;
+  const strokeColor = isUp ? "#38a176" : "#ef4444";
 
   const min = Math.min(...series);
   const max = Math.max(...series);
@@ -101,17 +111,28 @@ function Sparkline({
 
 const QUICK_COMMANDS = [
   "How many people are active right now?",
+  "How did we perform in the last 1 month?",
   "Which pages are getting the most traffic?",
+  "How many people visited /contact?",
   "Are people on the AVGC Lab page?",
   "Which countries are visitors coming from?",
   "Which cities have the most active users?",
+  "Which day had the highest traffic?",
+  "Compare desktop vs mobile traffic",
   "How many people visited today?",
+  "How many visitors yesterday?",
   "How many visitors in the last 7 days?",
   "Show me the last 28 days summary",
+  "Show me the last 3 months overview",
   "Show me the traffic sources",
+  "How much organic search traffic did we get?",
   "Which primary channels bring the most sessions?",
-  "Are visitors using mobile or desktop?",
-  "What is our pages per visitor today?",
+  "Which browsers are visitors using most?",
+  "What operating systems are users on?",
+  "How many people viewed /about and /ecosystem?",
+  "What is our pages per visitor?",
+  "Compare this period with the previous period",
+  "Give me a full analytics summary",
 ];
 
 export default function Home() {
@@ -145,6 +166,7 @@ export default function Home() {
   const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
+  const [showAllCountries, setShowAllCountries] = useState(false);
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -197,11 +219,11 @@ export default function Home() {
             const existing = grouped.get(sid);
             const ts = c.createdAt
               ? new Date(c.createdAt).toLocaleString([], {
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
               : "";
             if (!existing) {
               grouped.set(sid, {
@@ -221,7 +243,7 @@ export default function Home() {
           setChatHistory(Array.from(grouped.values()));
         }
       )
-      .catch(() => {});
+      .catch(() => { });
   }, [historyOpen]);
 
   useEffect(() => {
@@ -296,11 +318,18 @@ export default function Home() {
   useEffect(() => {
     if (!filtersReady) return;
     void fetchSnapshot(selectedSite);
-    fetch("/api/analytics/history?limit=12")
+    fetch("/api/analytics/history?limit=24")
       .then((r) => (r.ok ? r.json() : null))
       .then((res: { records?: AnalyticsSnapshot[] } | null) => {
-        const recs = res?.records?.filter((r) => !selectedSite || selectedSite === "all" || r.siteId === selectedSite);
-        if (recs && recs.length >= 2) {
+        const allRecs = res?.records ?? [];
+        const exactRecs = allRecs.filter((r) => r.siteId === selectedSite);
+        const recs =
+          exactRecs.length >= 2
+            ? exactRecs
+            : selectedSite === "all"
+              ? allRecs
+              : exactRecs;
+        if (recs.length >= 2) {
           const ordered = [...recs].reverse();
           setHistorySeries({
             activeUsers: ordered.map((r) => r.activeUsers),
@@ -309,6 +338,13 @@ export default function Home() {
             pagesPerVisitor: ordered.map((r) =>
               r.todayVisitors > 0 ? Number((r.todayPageViews / r.todayVisitors).toFixed(1)) : 0
             ),
+          });
+        } else {
+          setHistorySeries({
+            activeUsers: [],
+            todayVisitors: [],
+            todayPageViews: [],
+            pagesPerVisitor: [],
           });
         }
       })
@@ -358,6 +394,18 @@ export default function Home() {
       // Ignore network errors
     }
   };
+
+  const pagesPerVisitorVal =
+    snapshot && snapshot.todayVisitors > 0
+      ? Number((snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1))
+      : snapshot
+        ? 0
+        : undefined;
+
+  const activeUsersFlash = useValueFlash(snapshot?.activeUsers);
+  const visitorsFlash = useValueFlash(snapshot?.todayVisitors);
+  const pageViewsFlash = useValueFlash(snapshot?.todayPageViews);
+  const ratioFlash = useValueFlash(pagesPerVisitorVal);
 
   const maxPageUsers = Math.max(...(snapshot?.topPages.map((p) => p.activeUsers) ?? [1]), 1);
   const maxCountryUsers = Math.max(...(snapshot?.topCountries.map((c) => c.activeUsers) ?? [1]), 1);
@@ -454,11 +502,12 @@ export default function Home() {
                 onClick={() => {
                   router.push(`/live?${buildFilterParams()}`);
                 }}
-                className="relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl cursor-pointer sm:h-22 sm:w-22"
+                className="group hover-mic relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg cursor-pointer sm:h-22 sm:w-22"
                 aria-label="Start Live Voice Chat"
                 title="Tap to start Live Voice Chat"
               >
-                <Mic className="h-8 w-8" />
+                <span className="pointer-events-none absolute -inset-1 rounded-full border border-brand-primary/30 opacity-0 transition-all duration-300 group-hover:scale-110 group-hover:opacity-100" />
+                <Mic className="h-8 w-8 transition-transform duration-200 group-hover:scale-110" />
               </button>
             </div>
 
@@ -482,7 +531,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={!queryText.trim()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 transition cursor-pointer sm:w-auto"
+                className="hover-pill inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer sm:w-auto"
               >
                 <Send className="h-4 w-4" />
                 Ask
@@ -511,9 +560,9 @@ export default function Home() {
               onPointerLeave={() => {
                 isDraggingMarqueeRef.current = false;
               }}
-              className="no-scrollbar mt-5 w-full max-w-5xl overflow-x-auto select-none cursor-grab active:cursor-grabbing [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+              className="marquee-track no-scrollbar mt-4 w-full max-w-5xl overflow-x-auto py-2 select-none cursor-grab active:cursor-grabbing [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
             >
-              <div className="flex w-max animate-marquee gap-2.5 hover:[animation-play-state:paused]">
+              <div className="flex w-max animate-marquee gap-2.5">
                 {[...QUICK_COMMANDS, ...QUICK_COMMANDS].map((cmd, idx) => (
                   <button
                     key={`${cmd}-${idx}`}
@@ -521,7 +570,7 @@ export default function Home() {
                       if (marqueeDraggedRef.current) return;
                       router.push(`/chat?${buildFilterParams({ q: cmd })}`);
                     }}
-                    className="shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary transition cursor-pointer"
+                    className="hover-pill shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary cursor-pointer"
                   >
                     {cmd}
                   </button>
@@ -533,11 +582,11 @@ export default function Home() {
 
         {/* 1-Click Site Filter Tabs */}
         {sites.length > 0 && (
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1.5">
             <button
               type="button"
               onClick={() => setSelectedSite("all")}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${selectedSite === "all"
+              className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === "all"
                 ? "border-brand-primary bg-brand-primary text-white shadow-sm"
                 : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
                 }`}
@@ -549,7 +598,7 @@ export default function Home() {
                 key={s.id}
                 type="button"
                 onClick={() => setSelectedSite(s.id)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${selectedSite === s.id
+                className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === s.id
                   ? "border-brand-primary bg-brand-primary text-white shadow-sm"
                   : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
                   }`}
@@ -589,7 +638,7 @@ export default function Home() {
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
-          <div className="glass-panel relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-brand-primary/30 p-4 sm:p-5 lg:col-span-1 lg:row-span-2">
+          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-brand-primary/30 p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
             <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -605,7 +654,7 @@ export default function Home() {
                 {snapshot === null && snapshotLoading ? (
                   <div className="h-10 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
                 ) : (
-                  <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+                  <p className={`text-4xl font-semibold tracking-tight tabular-nums transition-colors duration-300 sm:text-5xl ${activeUsersFlash.textFlashClass}`}>
                     {snapshot?.activeUsers !== undefined ? snapshot.activeUsers.toLocaleString() : "—"}
                   </p>
                 )}
@@ -617,8 +666,8 @@ export default function Home() {
                 <Sparkline
                   values={
                     snapshot?.activeUsers !== undefined &&
-                    historySeries.activeUsers.length > 0 &&
-                    historySeries.activeUsers[historySeries.activeUsers.length - 1] !== snapshot.activeUsers
+                      historySeries.activeUsers.length > 0 &&
+                      historySeries.activeUsers[historySeries.activeUsers.length - 1] !== snapshot.activeUsers
                       ? [...historySeries.activeUsers, snapshot.activeUsers]
                       : historySeries.activeUsers
                   }
@@ -629,7 +678,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${visitorsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Visitors"
@@ -638,7 +687,7 @@ export default function Home() {
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
-              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              <p className={`mt-2.5 text-3xl font-semibold tracking-tight tabular-nums transition-colors duration-300 ${visitorsFlash.textFlashClass}`}>
                 {snapshot?.todayVisitors !== undefined ? snapshot.todayVisitors.toLocaleString() : "—"}
               </p>
             )}
@@ -649,10 +698,15 @@ export default function Home() {
                   : historySeries.todayVisitors
               }
               fallback={snapshot?.todayVisitors ?? 0}
+              changePct={
+                snapshot
+                  ? calcPctChange(snapshot.todayVisitors, snapshot.prevVisitors)
+                  : undefined
+              }
             />
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${pageViewsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Pageviews"
@@ -661,7 +715,7 @@ export default function Home() {
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
-              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              <p className={`mt-2.5 text-3xl font-semibold tracking-tight tabular-nums transition-colors duration-300 ${pageViewsFlash.textFlashClass}`}>
                 {snapshot?.todayPageViews !== undefined ? snapshot.todayPageViews.toLocaleString() : "—"}
               </p>
             )}
@@ -672,17 +726,22 @@ export default function Home() {
                   : historySeries.todayPageViews
               }
               fallback={snapshot?.todayPageViews ?? 0}
+              changePct={
+                snapshot
+                  ? calcPctChange(snapshot.todayPageViews, snapshot.prevPageViews)
+                  : undefined
+              }
             />
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${ratioFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Pages / Visitor
             </span>
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-16 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
-              <p className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums">
+              <p className={`mt-2.5 text-3xl font-semibold tracking-tight tabular-nums transition-colors duration-300 ${ratioFlash.textFlashClass}`}>
                 {snapshot && snapshot.todayVisitors > 0
                   ? (snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1)
                   : "—"}
@@ -696,10 +755,22 @@ export default function Home() {
                   )
                   : historySeries.pagesPerVisitor
               }
+              changePct={
+                snapshot && snapshot.prevVisitors !== undefined
+                  ? calcPctChange(
+                    snapshot.todayVisitors > 0
+                      ? snapshot.todayPageViews / snapshot.todayVisitors
+                      : 0,
+                    snapshot.prevVisitors > 0 && snapshot.prevPageViews !== undefined
+                      ? snapshot.prevPageViews / snapshot.prevVisitors
+                      : 0
+                  )
+                  : undefined
+              }
             />
           </div>
 
-          <div className="glass-panel rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Top Country
@@ -717,7 +788,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="glass-panel col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
+          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 {datePreset === "today"
@@ -762,7 +833,7 @@ export default function Home() {
                   key={site.id}
                   type="button"
                   onClick={() => setSelectedSite(site.id)}
-                  className="rounded-xl border border-border-subtle bg-bg-primary/70 p-3.5 text-left hover:border-brand-primary transition cursor-pointer"
+                  className="hover-card rounded-xl border border-border-subtle bg-bg-primary/70 p-3.5 text-left cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-text-primary">{site.name}</span>
@@ -782,7 +853,7 @@ export default function Home() {
         {/* GA4-Style Report Cards (in Hunarho Glass Style) */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Active Users by Country (with World Heat Map) */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5 md:col-span-2 lg:col-span-2">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5 md:col-span-2 lg:col-span-2">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -800,11 +871,14 @@ export default function Home() {
                     <span>Country</span>
                     <span>Active Users</span>
                   </div>
-                  <div className="mt-3 space-y-3">
-                    {(snapshot?.topCountries ?? []).map((c, idx) => {
+                  <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto overflow-x-hidden pr-1">
+                    {(showAllCountries
+                      ? snapshot?.topCountries ?? []
+                      : (snapshot?.topCountries ?? []).slice(0, 6)
+                    ).map((c, idx) => {
                       const pct = Math.round((c.activeUsers / maxCountryUsers) * 100);
                       return (
-                        <div key={`${c.country}-${idx}`} className="space-y-1">
+                        <div key={`${c.country}-${idx}`} className="hover-row space-y-1 px-1.5 py-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="truncate pr-2">{c.country}</span>
                             <span className="font-semibold tabular-nums text-status-live">
@@ -826,17 +900,31 @@ export default function Home() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
-              <Link
-                href="/countries"
-                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
-              >
-                View countries →
-              </Link>
+              <div className="flex items-center gap-3">
+                {(snapshot?.topCountries?.length ?? 0) > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCountries((v) => !v)}
+                    className="font-semibold text-text-muted hover:text-text-primary cursor-pointer"
+                  >
+                    {showAllCountries
+                      ? "Show less"
+                      : `Show more (${(snapshot?.topCountries?.length ?? 0) - 6})`}
+                  </button>
+                )}
+                <Link
+                  href="/countries"
+                  className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                >
+                  <span>View countries</span>
+                  <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                </Link>
+              </div>
             </div>
           </div>
 
           {/* Views by Page Title */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Views by Page title</h3>
@@ -846,11 +934,11 @@ export default function Home() {
                 <span>Page Title</span>
                 <span>Views</span>
               </div>
-              <div className="mt-3 max-h-52 space-y-2.5 overflow-y-auto pr-1">
+              <div className="mt-3 max-h-60 space-y-2.5 overflow-y-auto overflow-x-hidden pr-1">
                 {(snapshot?.topPages ?? []).map((item, idx) => {
                   const pct = Math.round((item.activeUsers / maxPageUsers) * 100);
                   return (
-                    <div key={`${item.page}-${item.path ?? ""}-${idx}`} className="space-y-1">
+                    <div key={`${item.page}-${item.path ?? ""}-${idx}`} className="hover-row space-y-1 px-1.5 py-1">
                       <div className="flex items-center justify-between gap-2 text-xs leading-tight">
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium text-text-primary">{item.page}</p>
@@ -876,15 +964,16 @@ export default function Home() {
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
               <Link
                 href="/pages"
-                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
               >
-                View pages →
+                <span>View pages</span>
+                <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
               </Link>
             </div>
           </div>
 
           {/* Active Users by City */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Active users by City</h3>
@@ -894,7 +983,7 @@ export default function Home() {
                 <span>City</span>
                 <span>Active Users</span>
               </div>
-              <div className="mt-3 max-h-80 space-y-3 overflow-y-auto pr-1">
+              <div className="mt-3 max-h-80 space-y-3 overflow-y-auto overflow-x-hidden pr-1">
                 {(showAllCities
                   ? snapshot?.topCities ?? []
                   : (snapshot?.topCities ?? []).slice(0, 6)
@@ -902,7 +991,7 @@ export default function Home() {
                   const maxCity = Math.max(...(snapshot?.topCities?.map((x) => x.activeUsers) ?? [1]), 1);
                   const pct = Math.round((c.activeUsers / maxCity) * 100);
                   return (
-                    <div key={`${c.city}-${idx}`} className="space-y-1">
+                    <div key={`${c.city}-${idx}`} className="hover-row space-y-1 px-1.5 py-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="truncate pr-2">{c.city}</span>
                         <span className="font-semibold tabular-nums text-status-live">{c.activeUsers}</span>
@@ -931,16 +1020,17 @@ export default function Home() {
                 )}
                 <Link
                   href="/cities"
-                  className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                  className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
                 >
-                  View cities →
+                  <span>View cities</span>
+                  <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
                 </Link>
               </div>
             </div>
           </div>
 
           {/* Sessions by Primary Channel */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Primary Channel</h3>
@@ -955,7 +1045,7 @@ export default function Home() {
                   const maxCh = Math.max(...(snapshot?.topChannels?.map((x) => x.sessions) ?? [1]), 1);
                   const pct = Math.round((ch.sessions / maxCh) * 100);
                   return (
-                    <div key={`${ch.channel}-${idx}`} className="space-y-1">
+                    <div key={`${ch.channel}-${idx}`} className="hover-row space-y-1 px-1.5 py-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="truncate pr-2">{ch.channel}</span>
                         <span className="font-semibold tabular-nums text-brand-primary dark:text-brand-highlight">
@@ -974,15 +1064,16 @@ export default function Home() {
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
               <Link
                 href="/traffic"
-                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
               >
-                View traffic →
+                <span>View traffic</span>
+                <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
               </Link>
             </div>
           </div>
 
           {/* Sessions by Source / Medium */}
-          <div className="glass-panel flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Source / Medium</h3>
@@ -997,7 +1088,7 @@ export default function Home() {
                   const maxSrc = Math.max(...(snapshot?.topSources?.map((x) => x.sessions) ?? [1]), 1);
                   const pct = Math.round((s.sessions / maxSrc) * 100);
                   return (
-                    <div key={`${s.source}-${idx}`} className="space-y-1">
+                    <div key={`${s.source}-${idx}`} className="hover-row space-y-1 px-1.5 py-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="truncate pr-2">{s.source}</span>
                         <span className="font-semibold tabular-nums">{s.sessions}</span>
@@ -1014,9 +1105,10 @@ export default function Home() {
               <span>{DATE_PRESETS.find((p) => p.value === datePreset)?.label}</span>
               <Link
                 href="/sources"
-                className="font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
+                className="group inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline dark:text-brand-highlight"
               >
-                View sources →
+                <span>View sources</span>
+                <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
               </Link>
             </div>
           </div>

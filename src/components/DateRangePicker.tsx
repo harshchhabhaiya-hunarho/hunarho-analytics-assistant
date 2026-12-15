@@ -41,7 +41,7 @@ export function DateRangePicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="glass-panel inline-flex items-center gap-2 rounded-xl border border-border-subtle px-3.5 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary transition cursor-pointer"
+        className="glass-panel hover-pill inline-flex items-center gap-2 rounded-xl border border-border-subtle px-3.5 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary cursor-pointer"
       >
         <Calendar className="h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight" />
         <span>{activeLabel}</span>
@@ -62,10 +62,10 @@ export function DateRangePicker({
                   onChange(preset.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition cursor-pointer ${
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-all duration-150 cursor-pointer ${
                   active
                     ? "bg-brand-primary text-white font-semibold"
-                    : "text-text-primary hover:bg-bg-accent-soft/50"
+                    : "text-text-primary hover:bg-bg-accent-soft/50 hover:pl-3.5"
                 }`}
               >
                 <span>{preset.label}</span>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from "lucide-react";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { DATE_PRESETS } from "@/lib/dateRange";
+import { DATE_PRESETS, niceChartMax } from "@/lib/dateRange";
 import { useSavedFilters } from "@/hooks/useSavedFilters";
 import { downloadCsv } from "@/lib/exportCsv";
 import { EngagementBadge, ShareCell } from "@/components/ReportTableHelpers";
@@ -98,10 +98,7 @@ export default function SourcesReportPage() {
     const newUsers = rows.reduce((a, r) => a + r.newUsers, 0);
     const engagedSessions = rows.reduce((a, r) => a + r.engagedSessions, 0);
     const eventCount = rows.reduce((a, r) => a + r.eventCount, 0);
-    const avgEngRate =
-      rows.length > 0
-        ? (rows.reduce((a, r) => a + r.engagementRate, 0) / rows.length) * 100
-        : 0;
+    const avgEngRate = sessions > 0 ? (engagedSessions / sessions) * 100 : 0;
     const avgSec =
       sessions > 0
         ? Math.round(
@@ -145,7 +142,7 @@ export default function SourcesReportPage() {
   const padB = 28;
   const chartW = width - padL - padR;
   const chartH = height - padT - padB;
-  const maxY = Math.max(...series.total, 1);
+  const maxY = niceChartMax(Math.max(...series.total, 0));
 
   const buildPath = (vals: number[]) =>
     vals
@@ -214,7 +211,7 @@ export default function SourcesReportPage() {
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-3 py-6 sm:px-6 sm:py-8">
-        <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Sessions by Source / Medium over time</h2>
             <span className="text-xs text-text-muted">
@@ -368,7 +365,7 @@ export default function SourcesReportPage() {
           </div>
         </section>
 
-        <section className="glass-panel rounded-2xl border border-border-subtle p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
@@ -389,7 +386,7 @@ export default function SourcesReportPage() {
                 type="button"
                 onClick={handleExport}
                 disabled={filtered.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary disabled:opacity-40 transition cursor-pointer"
+                className="hover-pill inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-primary/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary disabled:opacity-40 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
@@ -485,7 +482,7 @@ export default function SourcesReportPage() {
                 {pagedRows.map((row, idx) => (
                   <tr
                     key={`${row.source}-${idx}`}
-                    className="hover:bg-bg-accent-soft/20 transition-colors"
+                    className="transition-colors duration-150 hover:bg-brand-primary/[0.06] dark:hover:bg-white/[0.04]"
                   >
                     <td className="py-3 pl-4 pr-2 text-[11px] text-text-muted tabular-nums">
                       {(page - 1) * rowsPerPage + idx + 1}

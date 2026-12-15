@@ -74,8 +74,8 @@ export function WorldHeatMap({ countries }: WorldHeatMapProps) {
               }
               className={
                 p.count > 0
-                  ? "stroke-bg-surface stroke-[0.5] transition-opacity hover:opacity-80 cursor-pointer"
-                  : "text-text-muted/15 stroke-bg-surface/40 stroke-[0.4] transition-colors hover:text-text-muted/30"
+                  ? "stroke-bg-surface stroke-[0.5] transition-all duration-200 hover:brightness-110 hover:stroke-[1.1] cursor-pointer"
+                  : "text-text-muted/15 stroke-bg-surface/40 stroke-[0.4] transition-colors duration-200 hover:text-text-muted/35"
               }
             />
           );
@@ -83,7 +83,7 @@ export function WorldHeatMap({ countries }: WorldHeatMapProps) {
       </svg>
 
       {hovered && (
-        <div className="glass-panel pointer-events-none absolute bottom-2 left-2 rounded-lg border border-border-subtle px-2.5 py-1 text-[11px] font-semibold shadow-md">
+        <div className="glass-panel animate-fade-up pointer-events-none absolute bottom-2 left-2 rounded-lg border border-border-subtle px-2.5 py-1 text-[11px] font-semibold shadow-md">
           {hovered.name}:{" "}
           <span className="text-status-live tabular-nums">{hovered.count}</span> active
         </div>

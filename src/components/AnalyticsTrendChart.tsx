@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { DailyTrendPoint } from "@/lib/ga4";
+import { niceChartMax } from "@/lib/dateRange";
 
 interface AnalyticsTrendChartProps {
   data: DailyTrendPoint[];
@@ -46,7 +47,7 @@ export function AnalyticsTrendChart({
     [data, metric]
   );
 
-  const maxVal = useMemo(() => Math.max(...values, 1), [values]);
+  const maxVal = useMemo(() => niceChartMax(Math.max(...values, 0)), [values]);
 
   const points = useMemo(() => {
     if (values.length === 0) return [];
@@ -82,15 +83,15 @@ export function AnalyticsTrendChart({
       : null;
 
   return (
-    <section className={`glass-panel rounded-2xl border border-border-subtle p-5 sm:p-6 ${className}`}>
+    <section className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 sm:p-6 ${className}`}>
       {/* Top Metric Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-4">
         <div className="flex items-center gap-6">
           <button
             type="button"
             onClick={() => setMetric("visitors")}
-            className={`text-left transition cursor-pointer ${
-              metric === "visitors" ? "opacity-100" : "opacity-55 hover:opacity-85"
+            className={`hover-pill rounded-lg px-1.5 py-0.5 text-left cursor-pointer ${
+              metric === "visitors" ? "opacity-100" : "opacity-55 hover:opacity-90"
             }`}
           >
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -107,8 +108,8 @@ export function AnalyticsTrendChart({
           <button
             type="button"
             onClick={() => setMetric("pageViews")}
-            className={`text-left transition cursor-pointer ${
-              metric === "pageViews" ? "opacity-100" : "opacity-55 hover:opacity-85"
+            className={`hover-pill rounded-lg px-1.5 py-0.5 text-left cursor-pointer ${
+              metric === "pageViews" ? "opacity-100" : "opacity-55 hover:opacity-90"
             }`}
           >
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -172,15 +173,28 @@ export function AnalyticsTrendChart({
             })}
 
             {/* Area & Line */}
-            <path d={areaPath} fill="url(#hunarhoTrendFill)" />
-            <path
-              d={linePath}
-              fill="none"
-              stroke="#5b59c7"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            {points.length > 1 ? (
+              <>
+                <path d={areaPath} fill="url(#hunarhoTrendFill)" />
+                <path
+                  d={linePath}
+                  fill="none"
+                  stroke="#5b59c7"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </>
+            ) : (
+              points[0] && (
+                <circle
+                  cx={points[0].x}
+                  cy={points[0].y}
+                  r="5"
+                  fill="#5b59c7"
+                />
+              )
+            )}
 
             {/* Hover Crosshair & Dot */}
             {activePoint && (
