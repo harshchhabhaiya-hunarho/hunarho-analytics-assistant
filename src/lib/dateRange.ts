@@ -293,3 +293,21 @@ export function niceChartMax(rawMax: number): number {
   const ceilInt = Math.ceil(rawMax);
   return ceilInt % 2 === 0 ? ceilInt : ceilInt + 1;
 }
+
+/**
+ * Formats a GA4 start/end range (including relative tokens like "7daysAgo" or "today")
+ * into a concise human-readable calendar span.
+ */
+export function formatResolvedDateRange(range: {
+  startDate: string;
+  endDate: string;
+}): string {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = parseGaDateString(range.startDate, today);
+  const end = parseGaDateString(range.endDate, today);
+  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  const sStr = start.toLocaleDateString("en-US", opts);
+  const eStr = end.toLocaleDateString("en-US", opts);
+  return sStr === eStr ? `${sStr}, ${end.getFullYear()}` : `${sStr} – ${eStr}`;
+}

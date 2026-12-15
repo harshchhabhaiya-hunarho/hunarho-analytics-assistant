@@ -25,6 +25,7 @@ import { WorldHeatMap } from "../components/WorldHeatmap";
 import { DateRangePicker } from "../components/DateRangePicker";
 import { AnalyticsTrendChart } from "../components/AnalyticsTrendChart";
 import { DevicePieCard } from "../components/DevicePieCard";
+import { DateRangesLiveTable } from "../components/DateRangesLiveTable";
 
 interface ChatEntry {
   id: string;
@@ -170,6 +171,7 @@ export default function Home() {
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
+  const [refreshTick, setRefreshTick] = useState(0);
   const marqueeRef = useRef<HTMLDivElement | null>(null);
   const isDraggingMarqueeRef = useRef(false);
   const marqueeStartXRef = useRef(0);
@@ -301,6 +303,7 @@ export default function Home() {
           setLastUpdated(
             new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           );
+          setRefreshTick((t) => t + 1);
         } else {
           const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
           setSnapshotError(errBody?.error ?? "Unable to load GA4 analytics right now.");
@@ -695,7 +698,9 @@ export default function Home() {
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
                   ? snapshot.dailyTrend.map((d) => d.visitors)
-                  : historySeries.todayVisitors
+                  : snapshot?.prevVisitors !== undefined
+                    ? [snapshot.prevVisitors, snapshot.todayVisitors]
+                    : []
               }
               fallback={snapshot?.todayVisitors ?? 0}
               changePct={
@@ -723,7 +728,9 @@ export default function Home() {
               values={
                 snapshot?.dailyTrend && snapshot.dailyTrend.length >= 2
                   ? snapshot.dailyTrend.map((d) => d.pageViews)
-                  : historySeries.todayPageViews
+                  : snapshot?.prevPageViews !== undefined
+                    ? [snapshot.prevPageViews, snapshot.todayPageViews]
+                    : []
               }
               fallback={snapshot?.todayPageViews ?? 0}
               changePct={
@@ -753,7 +760,16 @@ export default function Home() {
                   ? snapshot.dailyTrend.map((d) =>
                     d.visitors > 0 ? Number((d.pageViews / d.visitors).toFixed(1)) : 0
                   )
-                  : historySeries.pagesPerVisitor
+                  : snapshot && snapshot.prevVisitors !== undefined && snapshot.prevPageViews !== undefined
+                    ? [
+                        snapshot.prevVisitors > 0
+                          ? Number((snapshot.prevPageViews / snapshot.prevVisitors).toFixed(1))
+                          : 0,
+                        snapshot.todayVisitors > 0
+                          ? Number((snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1))
+                          : 0,
+                      ]
+                    : []
               }
               changePct={
                 snapshot && snapshot.prevVisitors !== undefined
@@ -1114,6 +1130,16 @@ export default function Home() {
           </div>
 
         </section>
+
+        {/* All Date Filters & Ranges Live Comparison Table */}
+        <DateRangesLiveTable
+          selectedSite={selectedSite}
+          activePreset={datePreset}
+          customStart={customStart}
+          customEnd={customEnd}
+          refreshTick={refreshTick}
+          onSelectPreset={setDatePreset}
+        />
       </main>
 
       {/* Slide-Over Chat History Side Window */}

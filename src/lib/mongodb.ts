@@ -19,9 +19,31 @@ export interface ChatDoc {
   updatedAt?: Date;
 }
 
+export interface DateRangeSnapshotDoc {
+  _id?: ObjectId;
+  siteId: string;
+  preset: string;
+  label: string;
+  rangeLabel: string;
+  startDate: string;
+  endDate: string;
+  activeUsers: number;
+  visitors: number;
+  prevVisitors: number;
+  visitorsChangePct: number;
+  pageViews: number;
+  prevPageViews: number;
+  pagesPerVisitor: number;
+  sessions: number;
+  engagedSessions: number;
+  engagementRate: number;
+  updatedAt: Date;
+}
+
 declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
   var _mongoIndexesReady: boolean | undefined;
+  var _mongoDateRangeIndexReady: boolean | undefined;
 }
 
 function getMongoClient(): Promise<MongoClient> | null {
@@ -60,6 +82,17 @@ async function getSnapshotsCollection(): Promise<Collection<AnalyticsSnapshotDoc
 async function getChatsCollection(): Promise<Collection<ChatDoc> | null> {
   const db = await getDb();
   return db ? db.collection<ChatDoc>("chats") : null;
+}
+
+async function getDateRangesCollection(): Promise<Collection<DateRangeSnapshotDoc> | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const col = db.collection<DateRangeSnapshotDoc>("analytics_date_ranges");
+  if (!global._mongoDateRangeIndexReady) {
+    await col.createIndex({ siteId: 1, preset: 1 }, { unique: true });
+    global._mongoDateRangeIndexReady = true;
+  }
+  return col;
 }
 
 // ==========================================
@@ -196,4 +229,50 @@ export async function deleteDemoSnapshotRecords(): Promise<number> {
     ],
   });
   return res.deletedCount;
+}
+
+// ==========================================
+// Date Ranges Live Table CRUD
+// ==========================================
+
+export async function upsertDateRangeRows(
+  siteId: string,
+  rows: Array<Omit<DateRangeSnapshotDoc, "_id" | "siteId" | "updatedAt">>
+): Promise<boolean> {
+  try {
+    const col = await getDateRangesCollection();
+    if (!col || rows.length === 0) return false;
+    const now = new Date();
+    await col.bulkWrite(
+      rows.map((row) => ({
+        updateOne: {
+          filter: { siteId, preset: row.preset },
+          update: {
+            $set: {
+              ...row,
+              siteId,
+              updatedAt: now,
+            },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
+    return true;
+  } catch (err) {
+    console.error("MongoDB upsertDateRangeRows error:", err);
+    return false;
+  }
+}
+
+export async function listDateRangeRows(siteId: string): Promise<DateRangeSnapshotDoc[]> {
+  try {
+    const col = await getDateRangesCollection();
+    if (!col) return [];
+    return col.find({ siteId }).toArray();
+  } catch (err) {
+    console.error("MongoDB listDateRangeRows error:", err);
+    return [];
+  }
 }
