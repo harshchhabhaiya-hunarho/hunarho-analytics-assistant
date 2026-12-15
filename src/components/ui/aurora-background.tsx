@@ -30,21 +30,10 @@ export function AuroraBackground({
             ].join(", "),
           }}
         />
-        {/* Atmospheric Hunarho brand radial depth for Dark Mode */}
-        <div
-          className="hidden dark:block absolute inset-0"
-          style={{
-            background: [
-              "radial-gradient(ellipse 64% 46% at 14% 10%, rgba(91, 89, 199, 0.22) 0%, transparent 68%)",
-              "radial-gradient(ellipse 46% 38% at 88% 14%, rgba(255, 197, 58, 0.08) 0%, transparent 65%)",
-              "radial-gradient(ellipse 38% 34% at 82% 72%, rgba(56, 161, 118, 0.10) 0%, transparent 65%)",
-            ].join(", "),
-          }}
-        />
         <div
           className={`
             [--white-gradient:repeating-linear-gradient(100deg,#eef1fc_0%,#eef1fc_7%,transparent_10%,transparent_12%,#eef1fc_16%)]
-            [--dark-gradient:repeating-linear-gradient(100deg,#0f111d_0%,#0f111d_7%,transparent_10%,transparent_12%,#0f111d_16%)]
+            [--dark-gradient:repeating-linear-gradient(100deg,#000000_0%,#000000_7%,transparent_10%,transparent_12%,#000000_16%)]
             [--aurora:repeating-linear-gradient(100deg,#36348E_10%,#ffc53a_15%,#CDD4FB_20%,#297757_25%,#414042_30%)]
             [background-image:var(--white-gradient),var(--aurora)]
             dark:[background-image:var(--dark-gradient),var(--aurora)]

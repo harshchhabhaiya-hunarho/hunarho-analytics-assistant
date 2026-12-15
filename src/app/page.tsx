@@ -418,7 +418,7 @@ export default function Home() {
   return (
     <AuroraBackground className="overflow-x-hidden">
       {/* Clean Top Navigation Header */}
-      <header className="sticky top-0 z-30 w-full border-b border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:from-[#36348E]/28 dark:via-[#191c2b]/88 dark:to-[#ffc53a]/[0.08]">
+      <header className="sticky top-0 z-30 w-full border-b border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:from-transparent dark:via-transparent dark:to-transparent dark:bg-bg-surface/75">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-3 sm:px-6">
           {/* Left: Brand + Desktop Links */}
           <div className="flex min-w-0 items-center gap-4">
@@ -563,10 +563,10 @@ export default function Home() {
 
       <main className="mx-auto w-full min-w-0 max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         {/* Voice Command Hero */}
-        <section className="no-print glass-panel relative w-full min-w-0 overflow-hidden rounded-2xl border border-brand-primary/20 bg-gradient-to-br from-[#cdd4fb]/40 via-white/85 to-[#ffc53a]/18 dark:border-brand-primary/35 dark:from-[#36348E]/28 dark:via-[#181b2b]/88 dark:to-[#ffc53a]/[0.08] p-4 sm:rounded-3xl sm:p-10">
+        <section className="no-print glass-panel relative w-full min-w-0 overflow-hidden rounded-2xl border border-brand-primary/20 bg-gradient-to-br from-[#cdd4fb]/40 via-white/85 to-[#ffc53a]/18 dark:border-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent p-4 sm:rounded-3xl sm:p-10">
           {/* Subtle Brand Ambient Glow */}
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/14 blur-3xl dark:bg-brand-primary/30" />
-          <div className="pointer-events-none absolute -bottom-24 -right-12 h-48 w-64 rounded-full bg-brand-highlight/20 blur-3xl dark:bg-brand-highlight/10" />
+          <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/14 blur-3xl dark:bg-brand-primary/20" />
+          <div className="pointer-events-none absolute -bottom-24 -right-12 h-48 w-64 rounded-full bg-brand-highlight/20 blur-3xl dark:hidden" />
 
           <div className="relative flex w-full min-w-0 flex-col items-center text-center">
             <div className="relative flex flex-col items-center">
@@ -575,7 +575,7 @@ export default function Home() {
                 onClick={() => {
                   router.push(`/live?${buildFilterParams()}`);
                 }}
-                className="group hover-mic relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white ring-4 ring-brand-primary/15 shadow-lg shadow-brand-primary/25 dark:ring-brand-primary/35 dark:shadow-[0_0_28px_rgba(91,89,199,0.45)] cursor-pointer sm:h-22 sm:w-22"
+                className="group hover-mic relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white ring-4 ring-brand-primary/15 shadow-lg shadow-brand-primary/25 dark:ring-brand-primary/25 cursor-pointer sm:h-22 sm:w-22"
                 aria-label="Start Live Voice Chat"
                 title="Tap to start Live Voice Chat"
               >
@@ -599,7 +599,7 @@ export default function Home() {
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder='Ask e.g. "How many people are on AVGC Lab?"'
-                className="min-w-0 flex-1 rounded-xl border border-brand-primary/25 bg-white/90 px-4 py-2.5 text-base shadow-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 dark:border-brand-primary/30 dark:bg-bg-primary/85 dark:shadow-none dark:focus:ring-brand-primary/25 transition sm:text-sm"
+                className="min-w-0 flex-1 rounded-xl border border-brand-primary/25 bg-white/90 px-4 py-2.5 text-base shadow-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 dark:border-border-subtle dark:bg-bg-primary dark:shadow-none transition sm:text-sm"
               />
               <button
                 type="submit"
@@ -643,7 +643,7 @@ export default function Home() {
                       if (marqueeDraggedRef.current) return;
                       router.push(`/chat?${buildFilterParams({ q: cmd })}`);
                     }}
-                    className="hover-pill shrink-0 rounded-full border border-brand-primary/20 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-brand-primary/85 shadow-[0_1px_4px_rgba(54,52,142,0.06)] hover:border-brand-primary hover:bg-bg-accent-soft/50 hover:text-brand-primary dark:border-brand-primary/30 dark:bg-[#232642]/80 dark:font-medium dark:text-[#cdd4fb] dark:shadow-none dark:hover:border-brand-highlight/60 dark:hover:bg-brand-primary/25 dark:hover:text-white cursor-pointer"
+                    className="hover-pill shrink-0 rounded-full border border-brand-primary/20 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-brand-primary/85 shadow-[0_1px_4px_rgba(54,52,142,0.06)] hover:border-brand-primary hover:bg-bg-accent-soft/50 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-primary dark:font-normal dark:text-text-muted dark:shadow-none dark:hover:text-text-primary cursor-pointer"
                   >
                     {cmd}
                   </button>
@@ -711,7 +711,7 @@ export default function Home() {
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
-          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-status-live/40 bg-gradient-to-br from-[#297757]/[0.09] via-transparent to-[#cdd4fb]/[0.15] dark:border-status-live/40 dark:from-[#297757]/[0.14] dark:to-[#36348E]/[0.16] p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-status-live/40 bg-gradient-to-br from-[#297757]/[0.09] via-transparent to-[#cdd4fb]/[0.15] dark:border-brand-primary/30 dark:from-transparent dark:to-transparent p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
             <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -751,7 +751,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.18] dark:to-transparent p-5 ${visitorsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${visitorsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Visitors"
@@ -781,7 +781,7 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.18] dark:to-transparent p-5 ${pageViewsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${pageViewsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Pageviews"
@@ -811,7 +811,7 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.08] dark:to-transparent p-5 ${ratioFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${ratioFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Pages / Visitor
             </span>
@@ -856,7 +856,7 @@ export default function Home() {
             />
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent dark:border-t-status-live/80 dark:from-[#297757]/[0.12] dark:to-transparent p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Top Country
@@ -874,7 +874,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.13] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.07] dark:to-transparent p-4 sm:p-5 lg:col-span-2">
+          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.13] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 lg:col-span-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 {datePreset === "today"
@@ -939,7 +939,7 @@ export default function Home() {
         {/* GA4-Style Report Cards (in Hunarho Glass Style) */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Active Users by Country (with World Heat Map) */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-status-live/80 dark:from-[#297757]/[0.10] dark:to-transparent p-5 md:col-span-2 lg:col-span-2">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 md:col-span-2 lg:col-span-2">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -1010,7 +1010,7 @@ export default function Home() {
           </div>
 
           {/* Views by Page Title */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.16] dark:to-transparent p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Views by Page title</h3>
@@ -1059,7 +1059,7 @@ export default function Home() {
           </div>
 
           {/* Active Users by City */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-status-live/80 dark:from-[#297757]/[0.10] dark:to-transparent p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Active users by City</h3>
@@ -1116,7 +1116,7 @@ export default function Home() {
           </div>
 
           {/* Sessions by Primary Channel */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-brand-primary/85 dark:from-[#36348E]/[0.16] dark:to-transparent p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Primary Channel</h3>
@@ -1159,7 +1159,7 @@ export default function Home() {
           </div>
 
           {/* Sessions by Source / Medium */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.07] dark:to-transparent p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Source / Medium</h3>

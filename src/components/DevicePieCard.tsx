@@ -89,7 +89,7 @@ export function DevicePieCard({ devices, rangeLabel, className = "" }: DevicePie
 
   return (
     <div
-      className={`glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.08] via-transparent to-[#cdd4fb]/[0.12] dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.07] dark:to-[#36348E]/[0.14] p-5 ${className}`}
+      className={`glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.08] via-transparent to-[#cdd4fb]/[0.12] dark:border-t-border-subtle dark:from-transparent dark:to-transparent p-5 ${className}`}
     >
       <div>
         <div className="flex items-center justify-between">

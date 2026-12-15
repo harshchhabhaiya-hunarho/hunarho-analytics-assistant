@@ -44,7 +44,7 @@ export function PeakHoursHeatmap({ cells, rangeLabel }: PeakHoursHeatmapProps) {
   }, [cells]);
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/90 bg-gradient-to-br from-[#ffc53a]/[0.10] via-transparent to-[#cdd4fb]/[0.14] dark:border-t-brand-highlight/75 dark:from-[#ffc53a]/[0.06] dark:to-[#36348E]/[0.14] p-5">
+    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/90 bg-gradient-to-br from-[#ffc53a]/[0.10] via-transparent to-[#cdd4fb]/[0.14] dark:border-t-border-subtle dark:from-transparent dark:to-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Flame className="h-4 w-4 text-brand-highlight" />
