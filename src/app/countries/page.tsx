@@ -138,7 +138,7 @@ export default function CountriesReportPage() {
   return (
     <AuroraBackground className="overflow-x-hidden">
       <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
+        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle border-t-2 border-t-status-live/80 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#297757]/12 dark:border-t-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-2.5 shadow-lg">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
@@ -190,7 +190,7 @@ export default function CountriesReportPage() {
       <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-3 py-6 sm:px-6 sm:py-8">
         {/* Top Row: Multi-line Trend Chart + World Heat Map */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5 lg:col-span-2">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 lg:col-span-2">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Active users by Country over time</h2>
               <span className="text-xs text-text-muted">
@@ -344,7 +344,7 @@ export default function CountriesReportPage() {
             </div>
           </div>
 
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <h2 className="text-sm font-semibold">World Heat Map</h2>
             <div className="my-auto py-3">
               <WorldHeatMap
@@ -356,7 +356,7 @@ export default function CountriesReportPage() {
         </section>
 
         {/* Detailed Country Data Table */}
-        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />

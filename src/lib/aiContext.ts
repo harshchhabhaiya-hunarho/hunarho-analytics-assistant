@@ -54,7 +54,20 @@ export function buildAnalyticsPrompt(
     totalPageViewsInSelectedRange: snapshot.todayPageViews,
     previousPeriodVisitors: snapshot.prevVisitors,
     previousPeriodPageViews: snapshot.prevPageViews,
+    newUsers: snapshot.newUsers,
+    returningUsers: snapshot.returningUsers,
+    sessions: snapshot.sessions,
+    engagementRatePct:
+      snapshot.engagementRate !== undefined
+        ? Number((snapshot.engagementRate * 100).toFixed(1))
+        : undefined,
+    bounceRatePct:
+      snapshot.bounceRate !== undefined
+        ? Number((snapshot.bounceRate * 100).toFixed(1))
+        : undefined,
+    avgSessionSeconds: snapshot.avgSessionSeconds,
     avgPagesPerVisitor,
+    topEvents: (snapshot.topEvents ?? []).slice(0, 8),
     peakDayInTrend: peakDay,
     topPages: snapshot.topPages.slice(0, 8),
     topCountries: snapshot.topCountries.slice(0, 8),

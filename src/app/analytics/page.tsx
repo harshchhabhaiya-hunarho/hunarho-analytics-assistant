@@ -6,6 +6,7 @@ import { ArrowLeft, Database, Globe, Plus, RefreshCw, Trash2 } from "lucide-reac
 import type { AnalyticsSnapshot } from "@/lib/ga4";
 import { AuroraBackground } from "@/components/ui/aurora-background";
 import { GlassSelect } from "@/components/GlassSelect";
+import { NavTabs } from "@/components/NavTabs";
 import { useValueFlash } from "@/hooks/useValueFlash";
 
 interface HistoryRecord extends AnalyticsSnapshot {
@@ -90,22 +91,32 @@ export default function DetailedAnalyticsPage() {
 
   return (
     <AuroraBackground className="overflow-x-hidden">
-      {/* Floating Command Header */}
-      <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <Link
-              href="/"
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary transition sm:px-3"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Command Centre</span>
-              <span className="sm:hidden">Back</span>
+      {/* Clean Top Navigation Header */}
+      <header className="sticky top-0 z-30 w-full border-b border-border-subtle border-t-2 border-t-brand-primary/85 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:border-t-0 dark:from-transparent dark:via-transparent dark:to-transparent dark:bg-bg-surface/75">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link href="/" className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/hunarho_small_logo.png"
+                alt="Hunarho Logo"
+                className="h-7 w-7 shrink-0 rounded-lg object-contain"
+              />
+              <span className="truncate text-sm font-semibold tracking-tight text-text-primary sm:text-[15px]">
+                Hunarho Analytics
+              </span>
             </Link>
-            <h1 className="truncate text-sm font-semibold sm:text-base">Detailed Analytics</h1>
+
+            <NavTabs active="detailed" />
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              href="/"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle px-2.5 text-xs font-medium text-text-muted hover:text-text-primary md:hidden"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Link>
             <GlassSelect
               value={selectedSite}
               onChange={setSelectedSite}
@@ -119,10 +130,10 @@ export default function DetailedAnalyticsPage() {
 
             <button
               onClick={loadData}
-              className="rounded-xl border border-border-subtle bg-bg-surface/80 p-2 text-text-muted hover:text-text-primary transition cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-bg-primary/80 hover:text-text-primary cursor-pointer"
               title="Refresh"
             >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-brand-primary dark:text-brand-highlight" : ""}`} />
             </button>
           </div>
         </div>
@@ -147,7 +158,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* KPI Summary */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          <div className={`glass-panel hover-card rounded-2xl border border-status-live/30 p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-status-live/35 bg-gradient-to-br from-[#297757]/[0.08] via-transparent to-transparent dark:border-status-live/30 dark:from-transparent p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Active Users
@@ -162,7 +173,7 @@ export default function DetailedAnalyticsPage() {
             </p>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Today&apos;s Visitors
@@ -174,7 +185,7 @@ export default function DetailedAnalyticsPage() {
             </p>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Pageviews
@@ -186,7 +197,7 @@ export default function DetailedAnalyticsPage() {
             </p>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-brand-primary/30 dark:from-transparent p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
                 Pages / Visitor
@@ -205,7 +216,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* Websites Overview (when All Websites selected) */}
         {selectedSite === "all" && snapshot?.siteBreakdown && (
-          <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
                 <Globe className="h-4 w-4 text-status-live" />
@@ -238,7 +249,7 @@ export default function DetailedAnalyticsPage() {
 
         {/* Detailed Breakdowns */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Top Active Pages</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -270,7 +281,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Top Countries</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-status-live">
@@ -295,7 +306,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Traffic Sources</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -320,7 +331,7 @@ export default function DetailedAnalyticsPage() {
             </div>
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Devices</h2>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -347,7 +358,7 @@ export default function DetailedAnalyticsPage() {
         </section>
 
         {/* 30-Minute MongoDB Snapshot History */}
-        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5 sm:p-6">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />

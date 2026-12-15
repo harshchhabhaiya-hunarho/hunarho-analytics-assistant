@@ -50,6 +50,18 @@ export interface OsMetric {
   activeUsers: number;
 }
 
+export interface EventMetric {
+  eventName: string;
+  count: number;
+  users: number;
+}
+
+export interface HourlyCell {
+  dayOfWeek: number;
+  hour: number;
+  activeUsers: number;
+}
+
 export interface SiteSummary {
   id: string;
   name: string;
@@ -66,6 +78,13 @@ export interface AnalyticsSnapshot {
   todayPageViews: number;
   prevVisitors?: number;
   prevPageViews?: number;
+  newUsers?: number;
+  returningUsers?: number;
+  sessions?: number;
+  engagedSessions?: number;
+  engagementRate?: number;
+  bounceRate?: number;
+  avgSessionSeconds?: number;
   topPages: PageMetric[];
   topCountries: CountryMetric[];
   topSources: SourceMetric[];
@@ -74,6 +93,8 @@ export interface AnalyticsSnapshot {
   topChannels?: ChannelMetric[];
   topBrowsers?: BrowserMetric[];
   topOS?: OsMetric[];
+  topEvents?: EventMetric[];
+  hourlyActivity?: HourlyCell[];
   dailyTrend?: DailyTrendPoint[];
   siteBreakdown?: SiteSummary[];
   updatedAt: string;
@@ -157,7 +178,7 @@ export async function fetchAnalyticsSnapshot(
   const property = `properties/${ga.propertyId}`;
   const prevDateRange = getPreviousDateRange(dateRange);
 
-  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, prevReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport] =
+  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, prevReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport, eventsReport, hourlyReport] =
     await Promise.all([
       ga.client.runRealtimeReport({
         property,
@@ -187,7 +208,14 @@ export async function fetchAnalyticsSnapshot(
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
-        metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
+        metrics: [
+          { name: "activeUsers" },
+          { name: "screenPageViews" },
+          { name: "newUsers" },
+          { name: "sessions" },
+          { name: "engagedSessions" },
+          { name: "averageSessionDuration" },
+        ],
       }),
       ga.client.runReport({
         property,
@@ -236,11 +264,34 @@ export async function fetchAnalyticsSnapshot(
         metrics: [{ name: "activeUsers" }],
         limit: 5,
       }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "eventName" }],
+        metrics: [{ name: "eventCount" }, { name: "totalUsers" }],
+        orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
+        limit: 10,
+      }),
+      ga.client.runReport({
+        property,
+        dateRanges: [dateRange],
+        dimensions: [{ name: "dayOfWeek" }, { name: "hour" }],
+        metrics: [{ name: "activeUsers" }],
+        limit: 200,
+      }),
     ]);
 
   const activeUsers = Number(realtimeOverview[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
-  const todayVisitors = Number(todayReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
-  const todayPageViews = Number(todayReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
+  const todayRow = todayReport[0]?.rows?.[0]?.metricValues;
+  const todayVisitors = Number(todayRow?.[0]?.value ?? 0);
+  const todayPageViews = Number(todayRow?.[1]?.value ?? 0);
+  const newUsers = Number(todayRow?.[2]?.value ?? 0);
+  const returningUsers = Math.max(0, todayVisitors - newUsers);
+  const sessions = Number(todayRow?.[3]?.value ?? 0);
+  const engagedSessions = Number(todayRow?.[4]?.value ?? 0);
+  const avgSessionSeconds = Math.round(Number(todayRow?.[5]?.value ?? 0));
+  const engagementRate = sessions > 0 ? engagedSessions / sessions : 0;
+  const bounceRate = sessions > 0 ? Math.max(0, 1 - engagementRate) : 0;
   const prevVisitors = Number(prevReport[0]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
   const prevPageViews = Number(prevReport[0]?.rows?.[0]?.metricValues?.[1]?.value ?? 0);
 
@@ -359,6 +410,18 @@ export async function fetchAnalyticsSnapshot(
     (os, activeUsers) => ({ os, activeUsers })
   );
 
+  const topEvents: EventMetric[] = (eventsReport[0]?.rows ?? []).map((row) => ({
+    eventName: row.dimensionValues?.[0]?.value || "event",
+    count: Number(row.metricValues?.[0]?.value ?? 0),
+    users: Number(row.metricValues?.[1]?.value ?? 0),
+  }));
+
+  const hourlyActivity: HourlyCell[] = (hourlyReport[0]?.rows ?? []).map((row) => ({
+    dayOfWeek: Number(row.dimensionValues?.[0]?.value ?? 0),
+    hour: Number(row.dimensionValues?.[1]?.value ?? 0),
+    activeUsers: Number(row.metricValues?.[0]?.value ?? 0),
+  }));
+
   return {
     siteId: site.id,
     siteName: site.name,
@@ -368,6 +431,13 @@ export async function fetchAnalyticsSnapshot(
     todayPageViews,
     prevVisitors,
     prevPageViews,
+    newUsers,
+    returningUsers,
+    sessions,
+    engagedSessions,
+    engagementRate,
+    bounceRate,
+    avgSessionSeconds,
     topPages,
     topCountries,
     topSources,
@@ -376,6 +446,8 @@ export async function fetchAnalyticsSnapshot(
     topChannels,
     topBrowsers,
     topOS,
+    topEvents,
+    hourlyActivity,
     dailyTrend,
     updatedAt: new Date().toISOString(),
   };
@@ -394,12 +466,18 @@ async function fetchAllWebsitesSnapshot(
   const cityMap = new Map<string, number>();
   const channelMap = new Map<string, number>();
   const trendMap = new Map<string, { visitors: number; pageViews: number }>();
+  const eventMap = new Map<string, EventMetric>();
+  const hourlyMap = new Map<string, HourlyCell>();
 
   let activeUsers = 0;
   let todayVisitors = 0;
   let todayPageViews = 0;
   let prevVisitors = 0;
   let prevPageViews = 0;
+  let newUsers = 0;
+  let sessions = 0;
+  let engagedSessions = 0;
+  let totalSessionDurationWeighted = 0;
   let allDemo = true;
 
   for (const snap of snapshots) {
@@ -409,6 +487,11 @@ async function fetchAllWebsitesSnapshot(
     todayPageViews += snap.todayPageViews;
     prevVisitors += snap.prevVisitors ?? 0;
     prevPageViews += snap.prevPageViews ?? 0;
+    newUsers += snap.newUsers ?? 0;
+    const snapSess = snap.sessions ?? 0;
+    sessions += snapSess;
+    engagedSessions += snap.engagedSessions ?? 0;
+    totalSessionDurationWeighted += (snap.avgSessionSeconds ?? 0) * snapSess;
 
     for (const p of snap.topPages) {
       const key = `${snap.siteName}: ${p.page}::${p.path ?? ""}`;
@@ -445,7 +528,31 @@ async function fetchAllWebsitesSnapshot(
         pageViews: prev.pageViews + pt.pageViews,
       });
     }
+    for (const ev of snap.topEvents ?? []) {
+      const prev = eventMap.get(ev.eventName);
+      if (prev) {
+        prev.count += ev.count;
+        prev.users += ev.users;
+      } else {
+        eventMap.set(ev.eventName, { ...ev });
+      }
+    }
+    for (const hc of snap.hourlyActivity ?? []) {
+      const key = `${hc.dayOfWeek}-${hc.hour}`;
+      const prev = hourlyMap.get(key);
+      if (prev) {
+        prev.activeUsers += hc.activeUsers;
+      } else {
+        hourlyMap.set(key, { ...hc });
+      }
+    }
   }
+
+  const returningUsers = Math.max(0, todayVisitors - newUsers);
+  const engagementRate = sessions > 0 ? engagedSessions / sessions : 0;
+  const bounceRate = sessions > 0 ? Math.max(0, 1 - engagementRate) : 0;
+  const avgSessionSeconds =
+    sessions > 0 ? Math.round(totalSessionDurationWeighted / sessions) : 0;
 
   return {
     siteId: "all",
@@ -456,6 +563,13 @@ async function fetchAllWebsitesSnapshot(
     todayPageViews,
     prevVisitors,
     prevPageViews,
+    newUsers,
+    returningUsers,
+    sessions,
+    engagedSessions,
+    engagementRate,
+    bounceRate,
+    avgSessionSeconds,
     topPages: Array.from(pageMap.values())
       .sort((a, b) => b.activeUsers - a.activeUsers)
       .slice(0, 8),
@@ -478,6 +592,10 @@ async function fetchAllWebsitesSnapshot(
       .map(([channel, sessions]) => ({ channel, sessions }))
       .sort((a, b) => b.sessions - a.sessions)
       .slice(0, 5),
+    topEvents: Array.from(eventMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10),
+    hourlyActivity: Array.from(hourlyMap.values()),
     dailyTrend: Array.from(trendMap.entries())
       .map(([date, v]) => ({ date, visitors: v.visitors, pageViews: v.pageViews }))
       .sort((a, b) => a.date.localeCompare(b.date)),

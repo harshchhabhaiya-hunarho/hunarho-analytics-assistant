@@ -5,15 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  ArrowUpRight,
+  BarChart3,
   Globe,
   History,
+  LayoutDashboard,
+  Menu,
   Mic,
   Moon,
   RefreshCw,
   Send,
   Sun,
   Trash2,
+  TrendingUp,
   X,
 } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
@@ -25,7 +28,7 @@ import { WorldHeatMap } from "../components/WorldHeatmap";
 import { DateRangePicker } from "../components/DateRangePicker";
 import { AnalyticsTrendChart } from "../components/AnalyticsTrendChart";
 import { DevicePieCard } from "../components/DevicePieCard";
-import { DateRangesLiveTable } from "../components/DateRangesLiveTable";
+import { NavTabs } from "../components/NavTabs";
 
 interface ChatEntry {
   id: string;
@@ -166,12 +169,12 @@ export default function Home() {
   const [queryText, setQueryText] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
-  const [refreshTick, setRefreshTick] = useState(0);
   const marqueeRef = useRef<HTMLDivElement | null>(null);
   const isDraggingMarqueeRef = useRef(false);
   const marqueeStartXRef = useRef(0);
@@ -303,7 +306,6 @@ export default function Home() {
           setLastUpdated(
             new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           );
-          setRefreshTick((t) => t + 1);
         } else {
           const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
           setSnapshotError(errBody?.error ?? "Unable to load GA4 analytics right now.");
@@ -417,86 +419,156 @@ export default function Home() {
     <AuroraBackground className="overflow-x-hidden">
       {/* Subtle Gemini-Live-inspired Ambient Brand Glow */}
       <div className="animate-gemini-glow pointer-events-none fixed inset-x-0 bottom-0 h-80 bg-gradient-to-t from-brand-primary/18 via-[#1d4ed8]/10 to-transparent blur-3xl dark:from-brand-primary/30 dark:via-[#1d4ed8]/18" />
-      {/* Floating Command Header */}
-      <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
-          {/* Brand */}
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 ring-1 ring-brand-primary/20">
+      {/* Clean Top Navigation Header */}
+      <header className="sticky top-0 z-30 w-full border-b border-border-subtle border-t-2 border-t-brand-primary/85 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 backdrop-blur-xl dark:border-t-0 dark:from-transparent dark:via-transparent dark:to-transparent dark:bg-bg-surface/75">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-3 sm:px-6">
+          {/* Left: Brand + Desktop Links */}
+          <div className="flex min-w-0 items-center gap-4">
+            <Link href="/" className="flex min-w-0 items-center gap-2.5">
               <img
                 src="/hunarho_small_logo.png"
                 alt="Hunarho Logo"
-                className="h-7 w-7 rounded-lg object-contain"
+                className="h-7 w-7 shrink-0 rounded-lg object-contain"
               />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-normal leading-tight tracking-tight sm:text-base">
-                  Hunarho <span className="font-semibold">Analytics AI</span>
-                </h1>
-              </div>
-              <p className="hidden text-[11px] text-text-muted sm:block">
-                Voice-Controlled Command Centre
-              </p>
-            </div>
+              <span className="truncate text-sm font-semibold tracking-tight text-text-primary sm:text-[15px]">
+                Hunarho Analytics
+              </span>
+            </Link>
+
+            <NavTabs active="overview" />
           </div>
 
-          {/* Right Toolbar */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Right: Clean Actions */}
+          <div className="no-print flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setHistoryOpen(true)}
-              className="group inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-surface/80 px-3.5 py-1.5 text-xs font-semibold text-text-primary shadow-xs hover:-translate-y-0.5 hover:border-brand-primary/60 hover:shadow-md transition-all cursor-pointer"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setHistoryOpen(true);
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-primary/60 px-2.5 text-xs font-medium text-text-primary transition hover:border-brand-primary/60 hover:bg-bg-primary cursor-pointer sm:px-3"
+              title="Recent Chat History"
             >
-              <History className="h-3.5 w-3.5 text-brand-primary dark:text-brand-highlight transition-transform group-hover:rotate-[-12deg]" />
-              <span className="hidden sm:inline">Recent Chat</span>
+              <History className="h-3.5 w-3.5 text-text-muted" />
+              <span className=" sm:inline">Chats</span>
               {chatHistory.length > 0 && (
-                <span className="rounded-full bg-brand-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-brand-primary dark:bg-brand-highlight/20 dark:text-brand-highlight">
+                <span className="rounded-md bg-brand-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand-primary dark:text-brand-highlight">
                   {chatHistory.length}
                 </span>
               )}
             </button>
 
-            <Link
-              href="/analytics"
-              className="group inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-brand-primary to-[#4f46e5] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all sm:gap-1.5 sm:px-3.5 sm:text-xs"
+            <button
+              type="button"
+              onClick={() => void fetchSnapshot(selectedSite)}
+              title={lastUpdated ? `Refresh analytics (Updated ${lastUpdated})` : "Refresh analytics"}
+              aria-label="Refresh analytics"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-bg-primary/80 hover:text-text-primary cursor-pointer sm:inline-flex"
             >
-              <span>Detailed</span>
-              <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </Link>
+              <RefreshCw
+                className={`h-4 w-4 ${snapshotLoading ? "animate-spin text-brand-primary dark:text-brand-highlight" : ""
+                  }`}
+              />
+            </button>
 
-            {/* Grouped Utility Actions */}
-            <div className="flex items-center divide-x divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-primary/80">
-              <button
-                onClick={() => void fetchSnapshot(selectedSite)}
-                title={lastUpdated ? `Refresh analytics (Updated ${lastUpdated})` : "Refresh analytics"}
-                aria-label="Refresh analytics"
-                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
-              >
-                <RefreshCw className={`h-4 w-4 ${snapshotLoading ? "animate-spin text-brand-primary dark:text-brand-highlight" : ""}`} />
-              </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              aria-label="Toggle color theme"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-bg-primary/80 hover:text-text-primary cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="h-4 w-4 text-brand-highlight" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
 
-              <button
-                onClick={toggleTheme}
-                title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className="p-2 text-text-muted hover:bg-bg-accent-soft/50 hover:text-text-primary transition cursor-pointer"
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-primary transition hover:bg-bg-primary/80 cursor-pointer md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Dropdown Navigation */}
+        {mobileMenuOpen && (
+          <div className="no-print animate-fade-up border-t border-border-subtle/70 bg-bg-surface/95 px-3 py-2.5 backdrop-blur-xl md:hidden">
+            <div className="mx-auto grid max-w-6xl grid-cols-1 gap-1 text-xs font-medium">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-lg bg-brand-primary/12 px-3 py-2.5 font-semibold text-brand-primary dark:bg-brand-primary/25 dark:text-white"
               >
-                {darkMode ? (
-                  <Sun className="h-4 w-4 text-brand-highlight" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
+                <span className="inline-flex items-center gap-2.5">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Overview
+                </span>
+                <span className="text-[10px] opacity-80">Current</span>
+              </Link>
+              <Link
+                href="/manager"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-text-primary hover:bg-bg-primary/80 transition"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <TrendingUp className="h-4 w-4 text-text-muted" />
+                  Insights &amp; Summary
+                </span>
+                <span className="text-[11px] text-text-muted">→</span>
+              </Link>
+              <Link
+                href="/analytics"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-text-primary hover:bg-bg-primary/80 transition"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <BarChart3 className="h-4 w-4 text-text-muted" />
+                  Detailed Analytics
+                </span>
+                <span className="text-[11px] text-text-muted">→</span>
+              </Link>
+              <Link
+                href={`/live?${buildFilterParams()}`}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-text-primary hover:bg-bg-primary/80 transition"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Mic className="h-4 w-4 text-status-live" />
+                  Live Voice Assistant
+                </span>
+                <span className="text-[11px] text-text-muted">→</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void fetchSnapshot(selectedSite);
+                }}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-left text-text-muted hover:bg-bg-primary/80 hover:text-text-primary transition cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <RefreshCw className={`h-4 w-4 ${snapshotLoading ? "animate-spin" : ""}`} />
+                  Refresh Data
+                </span>
+                {lastUpdated && <span className="text-[10px]">Updated {lastUpdated}</span>}
               </button>
             </div>
           </div>
-        </div>
+        )}
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         {/* Voice Command Hero */}
-        <section className="glass-panel relative w-full min-w-0 overflow-hidden rounded-2xl border border-border-subtle p-4 sm:rounded-3xl sm:p-10">
+        <section className="no-print glass-panel relative w-full min-w-0 overflow-hidden rounded-2xl border border-brand-primary/20 bg-gradient-to-br from-[#cdd4fb]/40 via-white/85 to-[#ffc53a]/18 dark:border-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent p-4 sm:rounded-3xl sm:p-10">
           {/* Subtle Brand Ambient Glow */}
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/10 blur-3xl dark:bg-brand-primary/20" />
+          <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-brand-primary/14 blur-3xl dark:bg-brand-primary/20" />
+          <div className="pointer-events-none absolute -bottom-24 -right-12 h-48 w-64 rounded-full bg-brand-highlight/20 blur-3xl dark:hidden" />
 
           <div className="relative flex w-full min-w-0 flex-col items-center text-center">
             <div className="relative flex flex-col items-center">
@@ -505,7 +577,7 @@ export default function Home() {
                 onClick={() => {
                   router.push(`/live?${buildFilterParams()}`);
                 }}
-                className="group hover-mic relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white shadow-lg cursor-pointer sm:h-22 sm:w-22"
+                className="group hover-mic relative flex h-20 w-20 select-none touch-none items-center justify-center rounded-full bg-brand-primary text-white ring-4 ring-brand-primary/15 shadow-lg shadow-brand-primary/25 dark:ring-brand-primary/25 cursor-pointer sm:h-22 sm:w-22"
                 aria-label="Start Live Voice Chat"
                 title="Tap to start Live Voice Chat"
               >
@@ -529,7 +601,7 @@ export default function Home() {
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder='Ask e.g. "How many people are on AVGC Lab?"'
-                className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-bg-primary px-4 py-2.5 text-base outline-none focus:border-brand-primary transition sm:text-sm"
+                className="min-w-0 flex-1 rounded-xl border border-brand-primary/25 bg-white/90 px-4 py-2.5 text-base shadow-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 dark:border-border-subtle dark:bg-bg-primary dark:shadow-none transition sm:text-sm"
               />
               <button
                 type="submit"
@@ -573,7 +645,7 @@ export default function Home() {
                       if (marqueeDraggedRef.current) return;
                       router.push(`/chat?${buildFilterParams({ q: cmd })}`);
                     }}
-                    className="hover-pill shrink-0 rounded-full border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-text-primary cursor-pointer"
+                    className="hover-pill shrink-0 rounded-full border border-brand-primary/20 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-brand-primary/85 shadow-[0_1px_4px_rgba(54,52,142,0.06)] hover:border-brand-primary hover:bg-bg-accent-soft/50 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-primary dark:font-normal dark:text-text-muted dark:shadow-none dark:hover:text-text-primary cursor-pointer"
                   >
                     {cmd}
                   </button>
@@ -591,7 +663,7 @@ export default function Home() {
               onClick={() => setSelectedSite("all")}
               className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === "all"
                 ? "border-brand-primary bg-brand-primary text-white shadow-sm"
-                : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
+                : "border-brand-primary/20 bg-white/80 text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-surface/70 dark:hover:text-text-primary"
                 }`}
             >
               All Websites ({sites.length})
@@ -603,7 +675,7 @@ export default function Home() {
                 onClick={() => setSelectedSite(s.id)}
                 className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === s.id
                   ? "border-brand-primary bg-brand-primary text-white shadow-sm"
-                  : "border-border-subtle bg-bg-surface/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
+                  : "border-brand-primary/20 bg-white/80 text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-surface/70 dark:hover:text-text-primary"
                   }`}
               >
                 {s.name}
@@ -641,7 +713,7 @@ export default function Home() {
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
-          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-brand-primary/30 p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-status-live/40 bg-gradient-to-br from-[#297757]/[0.09] via-transparent to-[#cdd4fb]/[0.15] dark:border-brand-primary/30 dark:from-transparent dark:to-transparent p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
             <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -681,7 +753,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${visitorsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${visitorsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Visitors"
@@ -711,7 +783,7 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${pageViewsFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${pageViewsFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               {datePreset === "today"
                 ? "Today's Pageviews"
@@ -741,7 +813,7 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle p-5 ${ratioFlash.cardFlashClass}`}>
+          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${ratioFlash.cardFlashClass}`}>
             <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Pages / Visitor
             </span>
@@ -762,13 +834,13 @@ export default function Home() {
                   )
                   : snapshot && snapshot.prevVisitors !== undefined && snapshot.prevPageViews !== undefined
                     ? [
-                        snapshot.prevVisitors > 0
-                          ? Number((snapshot.prevPageViews / snapshot.prevVisitors).toFixed(1))
-                          : 0,
-                        snapshot.todayVisitors > 0
-                          ? Number((snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1))
-                          : 0,
-                      ]
+                      snapshot.prevVisitors > 0
+                        ? Number((snapshot.prevPageViews / snapshot.prevVisitors).toFixed(1))
+                        : 0,
+                      snapshot.todayVisitors > 0
+                        ? Number((snapshot.todayPageViews / snapshot.todayVisitors).toFixed(1))
+                        : 0,
+                    ]
                     : []
               }
               changePct={
@@ -786,7 +858,7 @@ export default function Home() {
             />
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Top Country
@@ -804,7 +876,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle p-4 sm:p-5 lg:col-span-2">
+          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.13] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 lg:col-span-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 {datePreset === "today"
@@ -869,7 +941,7 @@ export default function Home() {
         {/* GA4-Style Report Cards (in Hunarho Glass Style) */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Active Users by Country (with World Heat Map) */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5 md:col-span-2 lg:col-span-2">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 md:col-span-2 lg:col-span-2">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -940,7 +1012,7 @@ export default function Home() {
           </div>
 
           {/* Views by Page Title */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Views by Page title</h3>
@@ -989,7 +1061,7 @@ export default function Home() {
           </div>
 
           {/* Active Users by City */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-status-live/70 bg-gradient-to-br from-[#297757]/[0.06] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Active users by City</h3>
@@ -1046,7 +1118,7 @@ export default function Home() {
           </div>
 
           {/* Sessions by Primary Channel */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Primary Channel</h3>
@@ -1089,7 +1161,7 @@ export default function Home() {
           </div>
 
           {/* Sessions by Source / Medium */}
-          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-5">
+          <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Sessions by Source / Medium</h3>
@@ -1130,16 +1202,6 @@ export default function Home() {
           </div>
 
         </section>
-
-        {/* All Date Filters & Ranges Live Comparison Table */}
-        <DateRangesLiveTable
-          selectedSite={selectedSite}
-          activePreset={datePreset}
-          customStart={customStart}
-          customEnd={customEnd}
-          refreshTick={refreshTick}
-          onSelectPreset={setDatePreset}
-        />
       </main>
 
       {/* Slide-Over Chat History Side Window */}

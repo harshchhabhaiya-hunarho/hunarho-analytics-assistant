@@ -124,7 +124,7 @@ export default function TechReportPage() {
   return (
     <AuroraBackground className="overflow-x-hidden">
       <header className="sticky top-3 z-20 px-3 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle px-4 py-2.5 shadow-lg">
+        <div className="glass-panel mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/85 bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 dark:border-t-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-2.5 shadow-lg">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
@@ -189,7 +189,13 @@ export default function TechReportPage() {
             return (
               <div
                 key={card.key}
-                className="glass-panel hover-card rounded-2xl border border-border-subtle p-5"
+                className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 ${
+                  card.key === "browsers"
+                    ? "border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.20] via-transparent to-transparent"
+                    : card.key === "operatingSystems"
+                      ? "border-t-status-live/80 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent"
+                      : "border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.14] via-transparent to-transparent"
+                } dark:border-t-border-subtle dark:from-transparent p-5`}
               >
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold">{card.title}</h2>
@@ -230,7 +236,7 @@ export default function TechReportPage() {
         </section>
 
         {/* Tabbed Detail Table */}
-        <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+        <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/75 bg-gradient-to-br from-[#cdd4fb]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               {(

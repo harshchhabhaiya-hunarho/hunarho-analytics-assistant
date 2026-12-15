@@ -117,7 +117,7 @@ export function DateRangesLiveTable({
   };
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-border-subtle p-5">
+    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CalendarRange className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />

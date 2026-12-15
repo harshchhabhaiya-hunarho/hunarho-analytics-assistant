@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-primary: #f8f9fe;
+  --bg-primary: #eef1fc;
   --bg-surface: #ffffff;
   --bg-accent-soft: #cdd4fb;
   --text-primary: #414042;
@@ -11,7 +11,7 @@
   --brand-primary: #36348e;
   --brand-highlight: #ffc53a;
   --status-live: #297757;
-  --border-subtle: #e2e5f5;
+  --border-subtle: #d6dcf8;
 }
 
 .dark {
@@ -154,6 +154,19 @@ body {
 }
 
 .glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(244, 246, 255, 0.82) 55%,
+    rgba(205, 212, 251, 0.24) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px -10px rgba(54, 52, 142, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .glass-panel {
+  background: none;
   background-color: color-mix(in srgb, var(--bg-surface) 68%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -284,4 +297,24 @@ body {
 
 .animate-flash-red {
   animation: flashRed 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .glass-panel {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #d1d5db !important;
+    break-inside: avoid;
+  }
 }
