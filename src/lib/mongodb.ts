@@ -130,10 +130,14 @@ export async function createSnapshotRecord(
   return { ...doc, _id: res.insertedId };
 }
 
-export async function listSnapshotRecords(limit = 48): Promise<AnalyticsSnapshotDoc[]> {
+export async function listSnapshotRecords(
+  limit = 48,
+  siteId?: string
+): Promise<AnalyticsSnapshotDoc[]> {
   const col = await getSnapshotsCollection();
   if (!col) return [];
-  return col.find({}).sort({ recordedAt: -1 }).limit(limit).toArray();
+  const filter = siteId ? { siteId } : {};
+  return col.find(filter).sort({ recordedAt: -1 }).limit(limit).toArray();
 }
 
 export async function deleteSnapshotRecord(id: string): Promise<boolean> {

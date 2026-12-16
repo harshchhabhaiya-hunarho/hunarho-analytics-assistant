@@ -31,8 +31,11 @@ export async function GET(req: NextRequest) {
       url,
       configured: Boolean(propertyId),
     }));
-    void saveSnapshotIfDue(snapshot);
-    return NextResponse.json({ ...snapshot, sites });
+    await saveSnapshotIfDue(snapshot);
+    return NextResponse.json(
+      { ...snapshot, sites },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("GA4 GET error:", error);
     return NextResponse.json(
@@ -94,7 +97,7 @@ export async function POST(req: NextRequest) {
         snapshot,
         dateRangeLabel
       );
-      void createChatRecord({ sessionId, query, answer, intent: "groq_ai", mode: "groq" });
+      await createChatRecord({ sessionId, query, answer, intent: "groq_ai", mode: "groq" });
       return NextResponse.json({
         query,
         intent: "groq_ai",
@@ -114,7 +117,7 @@ export async function POST(req: NextRequest) {
         snapshot,
         dateRangeLabel
       );
-      void createChatRecord({ sessionId, query, answer, intent: "gemini_ai", mode: "gemini" });
+      await createChatRecord({ sessionId, query, answer, intent: "gemini_ai", mode: "gemini" });
       return NextResponse.json({
         query,
         intent: "gemini_ai",
@@ -128,7 +131,7 @@ export async function POST(req: NextRequest) {
 
     const { intent, answer } = resolveVoiceIntent(query, snapshot, dateRangeLabel);
     const followUps = getFollowUpSuggestions(query, snapshot, dateRangeLabel);
-    void createChatRecord({ sessionId, query, answer, intent, mode: "rules" });
+    await createChatRecord({ sessionId, query, answer, intent, mode: "rules" });
 
     return NextResponse.json({
       query,

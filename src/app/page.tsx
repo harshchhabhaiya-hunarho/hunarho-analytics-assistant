@@ -303,6 +303,21 @@ export default function Home() {
           if (data.sites) setSites(data.sites);
           setSnapshot(data);
           setSnapshotError(null);
+          if (silent) {
+            setHistorySeries((prev) => {
+              const cur = prev.activeUsers;
+              if (cur.length === 0) {
+                return { ...prev, activeUsers: [data.activeUsers] };
+              }
+              if (cur[cur.length - 1] !== data.activeUsers) {
+                return {
+                  ...prev,
+                  activeUsers: [...cur.slice(-23), data.activeUsers],
+                };
+              }
+              return prev;
+            });
+          }
           setLastUpdated(
             new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           );
@@ -323,7 +338,9 @@ export default function Home() {
   useEffect(() => {
     if (!filtersReady) return;
     void fetchSnapshot(selectedSite);
-    fetch("/api/analytics/history?limit=24")
+    fetch(`/api/analytics/history?limit=24&site=${encodeURIComponent(selectedSite)}`, {
+      cache: "no-store",
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((res: { records?: AnalyticsSnapshot[] } | null) => {
         const allRecs = res?.records ?? [];
@@ -343,6 +360,16 @@ export default function Home() {
             pagesPerVisitor: ordered.map((r) =>
               r.todayVisitors > 0 ? Number((r.todayPageViews / r.todayVisitors).toFixed(1)) : 0
             ),
+          });
+        } else if (recs.length === 1) {
+          const only = recs[0];
+          setHistorySeries({
+            activeUsers: [only.activeUsers],
+            todayVisitors: [only.todayVisitors],
+            todayPageViews: [only.todayPageViews],
+            pagesPerVisitor: [
+              only.todayVisitors > 0 ? Number((only.todayPageViews / only.todayVisitors).toFixed(1)) : 0,
+            ],
           });
         } else {
           setHistorySeries({

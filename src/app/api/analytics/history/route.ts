@@ -10,8 +10,12 @@ import {
 export async function GET(req: NextRequest) {
   try {
     const limit = Number(req.nextUrl.searchParams.get("limit") ?? 48);
-    const records = await listSnapshotRecords(Math.min(Math.max(limit, 1), 200));
-    return NextResponse.json({ records });
+    const siteId = req.nextUrl.searchParams.get("site") || undefined;
+    const records = await listSnapshotRecords(Math.min(Math.max(limit, 1), 200), siteId);
+    return NextResponse.json(
+      { records },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("GET /api/analytics/history error:", error);
     return NextResponse.json({ error: "Failed to fetch analytics history" }, { status: 500 });
