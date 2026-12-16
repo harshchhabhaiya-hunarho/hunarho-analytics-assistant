@@ -29,13 +29,19 @@ Ask questions by **voice or text**, inspect **real-time multi-site GA4 telemetry
 - **📊 Executive Overview Dashboard (`/`)**
   - **1-Row Property & Date Controls**: Instant switching between configured GA4 properties (`All Websites` or individual sites) synced with preset and custom date ranges (`useSavedFilters`).
   - **Live Bento KPI Cards**: Real-time `Active Users` (45-second polling + `useValueFlash` red/green value change indicators + live sparklines), `Visitors`, `Pageviews`, `Pages / Visitor`, `Top Country`, and `Top Traffic Source` with matching period-over-period % comparisons.
-  - **Interactive Visuals**: `DevicePieCard` (Active users by Device), `AnalyticsTrendChart` (Active users vs Views), `WorldHeatMap` (Country drilldown with expandable list), plus Views by Page Title, City, Primary Channel, and Source / Medium cards.
+  - **Interactive Visuals & Compare Mode**: `DevicePieCard` (Active users by Device), `AnalyticsTrendChart` (with **Compare prev** period dashed gold overlay), `WorldHeatMap`, `AnomalyAlertBanner` (traffic spike, drop & bounce alerts), plus Views by Page Title, City, Primary Channel, and Source / Medium cards.
 
 - **📈 Executive Insights & A4 PDF Export (`/manager`)**
   - **AI Executive Brief (`ExecutiveBriefCard`)**: 3-bullet executive summary with deterministic fallback and 1-click copy.
-  - **Audience Quality & Key Events Funnel**: New vs returning split, engagement rate, bounce rate, average session time, and `/contact` lead intent conversion tracking.
-  - **Peak Traffic Hours Heatmap (`PeakHoursHeatmap`)**: Day-of-week × 24-hour user activity matrix.
+  - **Audience Quality & GA4 Key Events Funnel**: New vs returning split, engagement/bounce/session duration, `/contact` intent rate, and real GA4 `keyEvents` conversion metrics.
+  - **Site Comparison & Peak Hours (`SiteComparisonCard`, `PeakHoursHeatmap`)**: Side-by-side multi-property comparison table + day-of-week × 24-hour heatmap.
   - **All Date Filters & Ranges Live Table (`DateRangesLiveTable`)**: Real-time comparison across every preset range backed by MongoDB (`analytics_date_ranges`), CSV export, and 1-click **Print PDF** formatted cleanly for A4 portrait in both Light and Dark themes.
+
+- **🔒 Security, Cron Reliability & PWA**
+  - **Passcode Gate (`src/proxy.ts`, `/login`)**: Optional per-user HMAC-SHA256 passcode lock (`DASHBOARD_PASSCODES` / `DASHBOARD_PASSCODE`) protecting pages/APIs and scoping saved chats cleanly per logged-in user.
+  - **24/7 Snapshot Cron & Alerts (`vercel.json`, `/api/cron/snapshot`)**: Automated 30-minute MongoDB snapshot sync + Slack/Discord webhook alerts (`ALERT_WEBHOOK_URL`).
+  - **Daily 10 AM Yesterday Email Digest (`vercel.json`, `/api/cron/daily-report`)**: Automated 10:00 AM IST HTML email report (`30 4 * * *` UTC) with yesterday's full-day KPIs, AI executive summary, top pages/sources/geo, and manual **Email Yesterday** button on `/manager`.
+  - **System Health & Installable PWA**: `/api/health` diagnostics + `src/app/manifest.ts` standalone app manifest.
 
 - **🔍 Detailed Overview & Dedicated Drilldowns**
   - **Detailed View (`/analytics`)**: Multi-site breakdown cards and MongoDB 30-minute snapshot history management.
@@ -75,7 +81,8 @@ flowchart LR
 | :--- | :--- | :--- |
 | [`/`](src/app/page.tsx) | **Overview** | Voice hero, marquee, Bento KPIs, `DevicePieCard`, `AnalyticsTrendChart`, `WorldHeatMap` |
 | [`/manager`](src/app/manager/page.tsx) | **Insights** | `ExecutiveBriefCard`, `AudienceQualityCard`, `KeyEventsFunnelCard`, `PeakHoursHeatmap`, `DateRangesLiveTable`, A4 PDF print |
-| [`/analytics`](src/app/analytics/page.tsx) | **Detailed** | Multi-site summary + 30-minute MongoDB snapshot history |
+| [`/analytics`](src/app/analytics/page.tsx) | **Detailed** | Side-by-side `SiteComparisonCard`, `/api/health` pill & 30m snapshot history |
+| [`/login`](src/app/login/page.tsx) | **Passcode Auth** | Optional HMAC-SHA256 dashboard lock screen (`DASHBOARD_PASSCODE`) |
 | [`/chat`](src/app/chat/page.tsx) | **Analytics Chat** | Multi-turn chat, voice input mic, follow-ups, TTS playback, export |
 | [`/live`](src/app/live/page.tsx) | **Live Voice** | Hands-free continuous voice assistant |
 | `/countries`, `/cities`, `/pages` | **Audience & Content** | Time-series charts, searchable tables, CSV export |
@@ -93,6 +100,10 @@ flowchart LR
 | `/api/chats` | `GET`, `POST`, `PATCH`, `DELETE` | Session-grouped persistent chat threads (`chats` collection) |
 | `/api/transcribe` | `POST` | Groq `whisper-large-v3-turbo` audio transcription |
 | `/api/tts` | `POST` | Edge neural MP3 speech synthesis (`msedge-tts`) |
+| `/api/auth` | `GET`, `POST`, `DELETE` | Passcode verification & session cookie management |
+| `/api/health` | `GET` | Live GA4, MongoDB ping latency, AI & security status check |
+| `/api/cron/snapshot` | `GET` | 30-minute Vercel Cron snapshot sync + webhook alerts |
+| `/api/cron/daily-report` | `GET`, `POST` | Daily 10:00 AM IST full-day yesterday GA4 email digest |
 
 ---
 
@@ -141,6 +152,16 @@ GEMINI_API_KEY=
 
 # MongoDB persistence (database: hunarho_analytics)
 MONGODB_URI=
+
+# Optional Security, Cron & Alerting
+DASHBOARD_PASSCODE=
+DASHBOARD_PASSCODES=
+CRON_SECRET=
+ALERT_WEBHOOK_URL=
+DAILY_REPORT_EMAIL=
+RESEND_API_KEY=
+BREVO_API_KEY=
+EMAIL_FROM=
 ```
 
 ### 3. Run Development Server & Checks

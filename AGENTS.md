@@ -31,9 +31,11 @@ Voice- and chat-controlled Google Analytics 4 (GA4) command center built with **
 
 ## App Routes (`src/app/`)
 
-- `/` ([page.tsx](src/app/page.tsx)): Main dashboard (`Overview`), voice hero, quick-question marquee, 1-row site tabs + date filter (`last_7_days` default), Bento KPI cards with live flash & sparklines, `DevicePieCard`, `AnalyticsTrendChart`, and GA4 summary cards (`WorldHeatmap`, Top Pages, City, Primary Channel, Source/Medium).
-- `/manager` ([manager/page.tsx](src/app/manager/page.tsx)): `Insights` executive summary page — AI Executive Brief (`ExecutiveBriefCard`), `AudienceQualityCard`, `KeyEventsFunnelCard`, `PeakHoursHeatmap`, `DateRangesLiveTable`, and Print PDF export (`Print PDF` with A4 portrait `@media print` styling).
-- `/analytics` ([analytics/page.tsx](src/app/analytics/page.tsx)): `Detailed` multi-site overview and MongoDB 30-minute snapshot history.
+- `/` ([page.tsx](src/app/page.tsx)): Main dashboard (`Overview`), anomaly alert banner (`AnomalyAlertBanner`), voice hero, quick-question marquee, 1-row site tabs + date filter (`last_7_days` default), Bento KPI cards with live flash & sparklines, `DevicePieCard`, `AnalyticsTrendChart` (with `Compare prev` previous-period overlay), and GA4 summary cards (`WorldHeatMap`, Top Pages, City, Primary Channel, Source/Medium).
+- `/manager` ([manager/page.tsx](src/app/manager/page.tsx)): `Insights` executive summary page — anomaly alerts, AI Executive Brief (`ExecutiveBriefCard`), `AudienceQualityCard`, `KeyEventsFunnelCard` (with real GA4 `keyEvents`), `PeakHoursHeatmap`, `SiteComparisonCard`, `DateRangesLiveTable`, and Print PDF export (`Print PDF` with A4 portrait `@media print` styling).
+- `/analytics` ([analytics/page.tsx](src/app/analytics/page.tsx)): `Detailed` multi-site comparison (`SiteComparisonCard`), live `/api/health` diagnostic pill, and MongoDB 30-minute snapshot history.
+- `/login` ([login/page.tsx](src/app/login/page.tsx)) & `src/proxy.ts`: Optional per-user HMAC-SHA256 passcode gate (`DASHBOARD_PASSCODES` or `DASHBOARD_PASSCODE`); scopes MongoDB `chats` by logged-in `userId`.
+- `src/app/manifest.ts` & [layout.tsx](src/app/layout.tsx): Installable PWA web app manifest & theme metadata.
 - `/chat` ([chat/page.tsx](src/app/chat/page.tsx)): Multi-turn analytics chat UI (`POST /api/analytics` with `channel: "chat"`), session persistence, single-session delete, transcript export, and TTS button.
 - `/live` ([live/page.tsx](src/app/live/page.tsx)): Dedicated hands-free voice session page (`channel: "live"`, continuous hold/resume + cleanup on exit).
 - Drilldown report pages: `/countries`, `/cities`, `/pages`, `/traffic`, `/sources`, `/tech`.
@@ -45,8 +47,12 @@ Voice- and chat-controlled Google Analytics 4 (GA4) command center built with **
 - `GET /api/analytics/ranges`: All preset date ranges + real-time upsert/sync in MongoDB (`analytics_date_ranges` collection, unique index `{ siteId: 1, preset: 1 }`).
 - `POST /api/analytics/executive-brief`: AI brief generation (`ExecutiveBriefCard`).
 - Drilldown APIs: `/api/analytics/countries`, `/cities`, `/pages`, `/traffic`, `/sources`, `/tech`.
-- `GET/DELETE /api/chats`: Session-grouped chat history (`chats` collection, indexed `{ sessionId: 1, createdAt: -1 }`).
+- `GET/DELETE /api/chats`: Session-grouped chat history (`chats` collection, indexed `{ sessionId: 1, createdAt: -1 }` and `{ userId: 1, createdAt: -1 }`, scoped to logged-in user when auth is active).
 - `POST /api/transcribe` (Groq Whisper) & `POST /api/tts` (`msedge-tts`).
+- `GET/POST/DELETE /api/auth`: Passcode login/session status & logout (`src/lib/auth.ts`, `src/proxy.ts`).
+- `GET /api/health`: Live GA4 + MongoDB + AI/security diagnostics check.
+- `GET /api/cron/snapshot` (`vercel.json`): Scheduled 30-minute snapshot persistence + webhook alerts (`ALERT_WEBHOOK_URL`, `src/lib/alerts.ts`).
+- `GET/POST /api/cron/daily-report` (`vercel.json` `30 4 * * *` = 10:00 AM IST): Sends yesterday's full-day GA4 report email (`src/lib/dailyEmail.ts`) via Resend or Brevo.
 
 ## Core Libraries & Data Conventions (`src/lib/`, `src/hooks/`)
 
@@ -63,5 +69,5 @@ Voice- and chat-controlled Google Analytics 4 (GA4) command center built with **
 
 ## Environment & Verification
 
-- Required/optional env keys (`env.example`): `GA4_PROPERTY_ID` (and `_2`..`_7` or `GA4_SITES`), `GROQ_API_KEY`, `GEMINI_API_KEY`, `MONGODB_URI`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REFRESH_TOKEN`. For Vercel + MongoDB Atlas, ensure Atlas allows Vercel dynamic IPs (`0.0.0.0/0`).
+- Required/optional env keys (`env.example`): `GA4_PROPERTY_ID` (and `_2`..`_7` or `GA4_SITES`), `GROQ_API_KEY`, `GEMINI_API_KEY`, `MONGODB_URI`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REFRESH_TOKEN`, `DASHBOARD_PASSCODE`, `DASHBOARD_PASSCODES`, `CRON_SECRET`, `ALERT_WEBHOOK_URL`, `DAILY_REPORT_EMAIL`, `RESEND_API_KEY`, `BREVO_API_KEY`, `EMAIL_FROM`. For Vercel + MongoDB Atlas, ensure Atlas allows Vercel dynamic IPs (`0.0.0.0/0`).
 - Verification: Run `npx tsc --noEmit` inside the workspace. Note: inside restricted Windows sandboxes, `npm run build` (Turbopack) may fail creating `.next\node_modules` NTFS junctions (`Access is denied`); run `npm run build` outside the sandbox for full production build & prerender checks.

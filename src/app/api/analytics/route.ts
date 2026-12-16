@@ -5,6 +5,7 @@ import { askGroqAnalytics } from "@/lib/groq";
 import { resolveVoiceIntent } from "@/lib/intents";
 import { saveSnapshotIfDue, createChatRecord } from "@/lib/mongodb";
 import { getConfiguredSites } from "@/lib/sites";
+import { getRequestUser } from "@/lib/auth";
 import {
   type ConversationChannel,
   extractAnswerAndSuggestions,
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
     const channel: ConversationChannel = body.channel === "live" ? "live" : "chat";
     const history = Array.isArray(body.history) ? body.history : [];
     const sessionId = body.sessionId;
+    const sessionUser = await getRequestUser(req);
 
     // Preserve active conversational date range from recent turns if the follow-up omits one
     let detectedRange = detectDateRangeFromQuery(query);
@@ -97,7 +99,15 @@ export async function POST(req: NextRequest) {
         snapshot,
         dateRangeLabel
       );
-      await createChatRecord({ sessionId, query, answer, intent: "groq_ai", mode: "groq" });
+      await createChatRecord({
+        sessionId,
+        userId: sessionUser?.userId,
+        userName: sessionUser?.userName,
+        query,
+        answer,
+        intent: "groq_ai",
+        mode: "groq",
+      });
       return NextResponse.json({
         query,
         intent: "groq_ai",
@@ -117,7 +127,15 @@ export async function POST(req: NextRequest) {
         snapshot,
         dateRangeLabel
       );
-      await createChatRecord({ sessionId, query, answer, intent: "gemini_ai", mode: "gemini" });
+      await createChatRecord({
+        sessionId,
+        userId: sessionUser?.userId,
+        userName: sessionUser?.userName,
+        query,
+        answer,
+        intent: "gemini_ai",
+        mode: "gemini",
+      });
       return NextResponse.json({
         query,
         intent: "gemini_ai",
@@ -131,7 +149,15 @@ export async function POST(req: NextRequest) {
 
     const { intent, answer } = resolveVoiceIntent(query, snapshot, dateRangeLabel);
     const followUps = getFollowUpSuggestions(query, snapshot, dateRangeLabel);
-    await createChatRecord({ sessionId, query, answer, intent, mode: "rules" });
+    await createChatRecord({
+      sessionId,
+      userId: sessionUser?.userId,
+      userName: sessionUser?.userName,
+      query,
+      answer,
+      intent,
+      mode: "rules",
+    });
 
     return NextResponse.json({
       query,

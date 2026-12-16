@@ -54,6 +54,7 @@ export interface EventMetric {
   eventName: string;
   count: number;
   users: number;
+  keyEvents?: number;
 }
 
 export interface HourlyCell {
@@ -67,6 +68,11 @@ export interface SiteSummary {
   name: string;
   activeUsers: number;
   todayVisitors: number;
+  todayPageViews?: number;
+  sessions?: number;
+  engagementRate?: number;
+  bounceRate?: number;
+  keyEvents?: number;
 }
 
 export interface AnalyticsSnapshot {
@@ -85,6 +91,7 @@ export interface AnalyticsSnapshot {
   engagementRate?: number;
   bounceRate?: number;
   avgSessionSeconds?: number;
+  totalKeyEvents?: number;
   topPages: PageMetric[];
   topCountries: CountryMetric[];
   topSources: SourceMetric[];
@@ -96,6 +103,7 @@ export interface AnalyticsSnapshot {
   topEvents?: EventMetric[];
   hourlyActivity?: HourlyCell[];
   dailyTrend?: DailyTrendPoint[];
+  prevDailyTrend?: DailyTrendPoint[];
   siteBreakdown?: SiteSummary[];
   updatedAt: string;
 }
@@ -178,7 +186,7 @@ export async function fetchAnalyticsSnapshot(
   const property = `properties/${ga.propertyId}`;
   const prevDateRange = getPreviousDateRange(dateRange);
 
-  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, prevReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, browsersReport, osReport, eventsReport, hourlyReport] =
+  const [realtimeOverview, pagesReport, countriesReport, devicesReport, todayReport, prevReport, sourcesReport, citiesReport, channelsReport, dailyTrendReport, prevDailyTrendReport, browsersReport, osReport, eventsReport, hourlyReport] =
     await Promise.all([
       ga.client.runRealtimeReport({
         property,
@@ -252,6 +260,13 @@ export async function fetchAnalyticsSnapshot(
       }),
       ga.client.runReport({
         property,
+        dateRanges: [prevDateRange],
+        dimensions: [{ name: "date" }],
+        metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }],
+        orderBys: [{ dimension: { dimensionName: "date" } }],
+      }).catch(() => [{ rows: [] }]),
+      ga.client.runReport({
+        property,
         dateRanges: [dateRange],
         dimensions: [{ name: "browser" }],
         metrics: [{ name: "activeUsers" }],
@@ -268,10 +283,19 @@ export async function fetchAnalyticsSnapshot(
         property,
         dateRanges: [dateRange],
         dimensions: [{ name: "eventName" }],
-        metrics: [{ name: "eventCount" }, { name: "totalUsers" }],
+        metrics: [{ name: "eventCount" }, { name: "totalUsers" }, { name: "keyEvents" }],
         orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
         limit: 10,
-      }),
+      }).catch(() =>
+        ga.client.runReport({
+          property,
+          dateRanges: [dateRange],
+          dimensions: [{ name: "eventName" }],
+          metrics: [{ name: "eventCount" }, { name: "totalUsers" }],
+          orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
+          limit: 10,
+        })
+      ),
       ga.client.runReport({
         property,
         dateRanges: [dateRange],
@@ -388,6 +412,26 @@ export async function fetchAnalyticsSnapshot(
     pageViews: rawTrendMap.get(date)?.pageViews ?? 0,
   }));
 
+  const rawPrevTrendMap = new Map<string, { visitors: number; pageViews: number }>();
+  for (const row of prevDailyTrendReport[0]?.rows ?? []) {
+    const dateKey = row.dimensionValues?.[0]?.value || "";
+    if (!dateKey) continue;
+    rawPrevTrendMap.set(dateKey, {
+      visitors: Number(row.metricValues?.[0]?.value ?? 0),
+      pageViews: Number(row.metricValues?.[1]?.value ?? 0),
+    });
+  }
+  const expectedPrevKeys = expandGaDateKeys(prevDateRange);
+  const orderedPrevKeys =
+    expectedPrevKeys.length > 0
+      ? expectedPrevKeys
+      : Array.from(rawPrevTrendMap.keys()).sort();
+  const prevDailyTrend: DailyTrendPoint[] = orderedPrevKeys.map((date) => ({
+    date,
+    visitors: rawPrevTrendMap.get(date)?.visitors ?? 0,
+    pageViews: rawPrevTrendMap.get(date)?.pageViews ?? 0,
+  }));
+
   const topBrowsers: BrowserMetric[] = aggregateByKey(
     (browsersReport[0]?.rows ?? []).map((row) => ({
       key: isUnset(row.dimensionValues?.[0]?.value)
@@ -414,7 +458,9 @@ export async function fetchAnalyticsSnapshot(
     eventName: row.dimensionValues?.[0]?.value || "event",
     count: Number(row.metricValues?.[0]?.value ?? 0),
     users: Number(row.metricValues?.[1]?.value ?? 0),
+    keyEvents: Number(row.metricValues?.[2]?.value ?? 0),
   }));
+  const totalKeyEvents = topEvents.reduce((sum, ev) => sum + (ev.keyEvents ?? 0), 0);
 
   const hourlyActivity: HourlyCell[] = (hourlyReport[0]?.rows ?? []).map((row) => ({
     dayOfWeek: Number(row.dimensionValues?.[0]?.value ?? 0),
@@ -438,6 +484,7 @@ export async function fetchAnalyticsSnapshot(
     engagementRate,
     bounceRate,
     avgSessionSeconds,
+    totalKeyEvents,
     topPages,
     topCountries,
     topSources,
@@ -449,6 +496,7 @@ export async function fetchAnalyticsSnapshot(
     topEvents,
     hourlyActivity,
     dailyTrend,
+    prevDailyTrend,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -466,6 +514,7 @@ async function fetchAllWebsitesSnapshot(
   const cityMap = new Map<string, number>();
   const channelMap = new Map<string, number>();
   const trendMap = new Map<string, { visitors: number; pageViews: number }>();
+  const prevTrendMap = new Map<string, { visitors: number; pageViews: number }>();
   const eventMap = new Map<string, EventMetric>();
   const hourlyMap = new Map<string, HourlyCell>();
 
@@ -528,11 +577,19 @@ async function fetchAllWebsitesSnapshot(
         pageViews: prev.pageViews + pt.pageViews,
       });
     }
+    for (const pt of snap.prevDailyTrend ?? []) {
+      const prev = prevTrendMap.get(pt.date) ?? { visitors: 0, pageViews: 0 };
+      prevTrendMap.set(pt.date, {
+        visitors: prev.visitors + pt.visitors,
+        pageViews: prev.pageViews + pt.pageViews,
+      });
+    }
     for (const ev of snap.topEvents ?? []) {
       const prev = eventMap.get(ev.eventName);
       if (prev) {
         prev.count += ev.count;
         prev.users += ev.users;
+        prev.keyEvents = (prev.keyEvents ?? 0) + (ev.keyEvents ?? 0);
       } else {
         eventMap.set(ev.eventName, { ...ev });
       }
@@ -554,6 +611,11 @@ async function fetchAllWebsitesSnapshot(
   const avgSessionSeconds =
     sessions > 0 ? Math.round(totalSessionDurationWeighted / sessions) : 0;
 
+  const mergedEvents = Array.from(eventMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+  const totalKeyEvents = mergedEvents.reduce((sum, ev) => sum + (ev.keyEvents ?? 0), 0);
+
   return {
     siteId: "all",
     siteName: "All Websites",
@@ -570,6 +632,7 @@ async function fetchAllWebsitesSnapshot(
     engagementRate,
     bounceRate,
     avgSessionSeconds,
+    totalKeyEvents,
     topPages: Array.from(pageMap.values())
       .sort((a, b) => b.activeUsers - a.activeUsers)
       .slice(0, 8),
@@ -592,11 +655,12 @@ async function fetchAllWebsitesSnapshot(
       .map(([channel, sessions]) => ({ channel, sessions }))
       .sort((a, b) => b.sessions - a.sessions)
       .slice(0, 5),
-    topEvents: Array.from(eventMap.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10),
+    topEvents: mergedEvents,
     hourlyActivity: Array.from(hourlyMap.values()),
     dailyTrend: Array.from(trendMap.entries())
+      .map(([date, v]) => ({ date, visitors: v.visitors, pageViews: v.pageViews }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    prevDailyTrend: Array.from(prevTrendMap.entries())
       .map(([date, v]) => ({ date, visitors: v.visitors, pageViews: v.pageViews }))
       .sort((a, b) => a.date.localeCompare(b.date)),
     siteBreakdown: snapshots.map((s) => ({
@@ -604,6 +668,11 @@ async function fetchAllWebsitesSnapshot(
       name: s.siteName,
       activeUsers: s.activeUsers,
       todayVisitors: s.todayVisitors,
+      todayPageViews: s.todayPageViews,
+      sessions: s.sessions,
+      engagementRate: s.engagementRate,
+      bounceRate: s.bounceRate,
+      keyEvents: s.totalKeyEvents,
     })),
     updatedAt: new Date().toISOString(),
   };

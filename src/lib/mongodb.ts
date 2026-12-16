@@ -11,6 +11,8 @@ export interface AnalyticsSnapshotDoc extends AnalyticsSnapshot {
 export interface ChatDoc {
   _id?: ObjectId;
   sessionId?: string;
+  userId?: string;
+  userName?: string;
   query: string;
   answer: string;
   intent: string;
@@ -67,6 +69,7 @@ async function getDb(): Promise<Db | null> {
     await Promise.all([
       db.collection("analytics_snapshots").createIndex({ siteId: 1, recordedAt: -1 }),
       db.collection("chats").createIndex({ sessionId: 1, createdAt: -1 }),
+      db.collection("chats").createIndex({ userId: 1, createdAt: -1 }),
     ]);
     global._mongoIndexesReady = true;
   }
@@ -166,22 +169,30 @@ export async function createChatRecord(
   }
 }
 
-export async function listChatRecords(limit = 50): Promise<ChatDoc[]> {
+export async function listChatRecords(
+  limit = 50,
+  userId?: string
+): Promise<ChatDoc[]> {
   try {
     const col = await getChatsCollection();
     if (!col) return [];
-    return col.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
+    const filter = userId ? { userId } : {};
+    return col.find(filter).sort({ createdAt: -1 }).limit(limit).toArray();
   } catch (err) {
     console.error("MongoDB listChatRecords error:", err);
     return [];
   }
 }
 
-export async function listChatsBySession(sessionId: string): Promise<ChatDoc[]> {
+export async function listChatsBySession(
+  sessionId: string,
+  userId?: string
+): Promise<ChatDoc[]> {
   try {
     const col = await getChatsCollection();
     if (!col) return [];
-    return col.find({ sessionId }).sort({ createdAt: 1 }).toArray();
+    const filter = userId ? { sessionId, userId } : { sessionId };
+    return col.find(filter).sort({ createdAt: 1 }).toArray();
   } catch (err) {
     console.error("MongoDB listChatsBySession error:", err);
     return [];
@@ -190,35 +201,49 @@ export async function listChatsBySession(sessionId: string): Promise<ChatDoc[]> 
 
 export async function updateChatRecord(
   id: string,
-  updates: Partial<Pick<ChatDoc, "query" | "answer">>
+  updates: Partial<Pick<ChatDoc, "query" | "answer">>,
+  userId?: string
 ): Promise<boolean> {
   const col = await getChatsCollection();
   if (!col || !ObjectId.isValid(id)) return false;
-  const res = await col.updateOne(
-    { _id: new ObjectId(id) },
-    { $set: { ...updates, updatedAt: new Date() } }
-  );
+  const filter = userId
+    ? { _id: new ObjectId(id), userId }
+    : { _id: new ObjectId(id) };
+  const res = await col.updateOne(filter, {
+    $set: { ...updates, updatedAt: new Date() },
+  });
   return res.modifiedCount > 0;
 }
 
-export async function deleteChatRecord(id: string): Promise<boolean> {
+export async function deleteChatRecord(
+  id: string,
+  userId?: string
+): Promise<boolean> {
   const col = await getChatsCollection();
   if (!col || !ObjectId.isValid(id)) return false;
-  const res = await col.deleteOne({ _id: new ObjectId(id) });
+  const filter = userId
+    ? { _id: new ObjectId(id), userId }
+    : { _id: new ObjectId(id) };
+  const res = await col.deleteOne(filter);
   return res.deletedCount > 0;
 }
 
-export async function deleteChatSession(sessionId: string): Promise<number> {
+export async function deleteChatSession(
+  sessionId: string,
+  userId?: string
+): Promise<number> {
   const col = await getChatsCollection();
   if (!col || !sessionId) return 0;
-  const res = await col.deleteMany({ sessionId });
+  const filter = userId ? { sessionId, userId } : { sessionId };
+  const res = await col.deleteMany(filter);
   return res.deletedCount;
 }
 
-export async function clearAllChatRecords(): Promise<number> {
+export async function clearAllChatRecords(userId?: string): Promise<number> {
   const col = await getChatsCollection();
   if (!col) return 0;
-  const res = await col.deleteMany({});
+  const filter = userId ? { userId } : {};
+  const res = await col.deleteMany(filter);
   return res.deletedCount;
 }
 
@@ -278,5 +303,30 @@ export async function listDateRangeRows(siteId: string): Promise<DateRangeSnapsh
   } catch (err) {
     console.error("MongoDB listDateRangeRows error:", err);
     return [];
+  }
+}
+
+export async function checkMongoHealth(): Promise<{
+  configured: boolean;
+  connected: boolean;
+  latencyMs?: number;
+  error?: string;
+}> {
+  if (!process.env.MONGODB_URI?.trim()) {
+    return { configured: false, connected: false, error: "MONGODB_URI not set" };
+  }
+  const started = Date.now();
+  try {
+    const db = await getDb();
+    if (!db) return { configured: true, connected: false, error: "Client unavailable" };
+    await db.command({ ping: 1 });
+    return { configured: true, connected: true, latencyMs: Date.now() - started };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      latencyMs: Date.now() - started,
+      error: err instanceof Error ? err.message : "MongoDB ping failed",
+    };
   }
 }

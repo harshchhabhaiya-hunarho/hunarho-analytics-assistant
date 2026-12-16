@@ -6,6 +6,7 @@ import { niceChartMax } from "@/lib/dateRange";
 
 interface AnalyticsTrendChartProps {
   data: DailyTrendPoint[];
+  prevData?: DailyTrendPoint[];
   totalVisitors: number;
   totalPageViews: number;
   rangeLabel: string;
@@ -25,6 +26,7 @@ function formatGaDate(yyyymmdd: string): string {
 
 export function AnalyticsTrendChart({
   data,
+  prevData = [],
   totalVisitors,
   totalPageViews,
   rangeLabel,
@@ -32,6 +34,7 @@ export function AnalyticsTrendChart({
 }: AnalyticsTrendChartProps) {
   const [metric, setMetric] = useState<"visitors" | "pageViews">("visitors");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [comparePrev, setComparePrev] = useState(false);
 
   const width = 760;
   const height = 210;
@@ -47,7 +50,18 @@ export function AnalyticsTrendChart({
     [data, metric]
   );
 
-  const maxVal = useMemo(() => niceChartMax(Math.max(...values, 0)), [values]);
+  const prevValues = useMemo(
+    () => prevData.map((d) => (metric === "visitors" ? d.visitors : d.pageViews)),
+    [prevData, metric]
+  );
+
+  const canCompare = prevValues.length > 0 && data.length > 0;
+
+  const maxVal = useMemo(() => {
+    const curMax = Math.max(...values, 0);
+    const prevMax = comparePrev && canCompare ? Math.max(...prevValues, 0) : 0;
+    return niceChartMax(Math.max(curMax, prevMax));
+  }, [values, prevValues, comparePrev, canCompare]);
 
   const points = useMemo(() => {
     if (values.length === 0) return [];
@@ -55,14 +69,37 @@ export function AnalyticsTrendChart({
       const x =
         values.length === 1 ? padL + chartW / 2 : padL + (i / (values.length - 1)) * chartW;
       const y = padT + chartH - (v / maxVal) * chartH;
-      return { x, y, v, date: data[i]?.date ?? "" };
+      const prevMatch =
+        prevValues.length > 0 ? prevValues[Math.min(i, prevValues.length - 1)] : undefined;
+      return {
+        x,
+        y,
+        v,
+        date: data[i]?.date ?? "",
+        prevV: prevMatch,
+        prevDate: prevData[Math.min(i, Math.max(prevData.length - 1, 0))]?.date ?? "",
+      };
     });
-  }, [values, maxVal, chartW, chartH, data]);
+  }, [values, prevValues, maxVal, chartW, chartH, data, prevData]);
 
   const linePath = useMemo(() => {
     if (points.length === 0) return "";
     return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
   }, [points]);
+
+  const prevLinePath = useMemo(() => {
+    if (!comparePrev || !canCompare || prevValues.length === 0) return "";
+    return prevValues
+      .map((v, i) => {
+        const x =
+          prevValues.length === 1
+            ? padL + chartW / 2
+            : padL + (i / (prevValues.length - 1)) * chartW;
+        const y = padT + chartH - (v / maxVal) * chartH;
+        return `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [comparePrev, canCompare, prevValues, chartW, chartH, maxVal]);
 
   const areaPath = useMemo(() => {
     if (points.length === 0) return "";
@@ -124,7 +161,24 @@ export function AnalyticsTrendChart({
           </button>
         </div>
 
-        <span className="text-xs text-text-muted">{rangeLabel}</span>
+        <div className="flex items-center gap-2.5">
+          {canCompare && (
+            <button
+              type="button"
+              onClick={() => setComparePrev((c) => !c)}
+              className={`hover-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                comparePrev
+                  ? "border-brand-highlight bg-brand-highlight/20 text-text-primary"
+                  : "border-border-subtle bg-bg-primary/70 text-text-muted hover:border-brand-primary hover:text-text-primary"
+              }`}
+              title="Overlay previous matching period"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-highlight" />
+              Compare prev
+            </button>
+          )}
+          <span className="text-xs text-text-muted">{rangeLabel}</span>
+        </div>
       </div>
 
       {/* Interactive SVG Line Chart */}
@@ -171,6 +225,19 @@ export function AnalyticsTrendChart({
                 </g>
               );
             })}
+
+            {/* Previous Period Overlay Curve */}
+            {comparePrev && prevLinePath && (
+              <path
+                d={prevLinePath}
+                fill="none"
+                stroke="#ffc53a"
+                strokeWidth="2"
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
 
             {/* Area & Line */}
             {points.length > 1 ? (
@@ -276,10 +343,18 @@ export function AnalyticsTrendChart({
                     hoverPct >= 0 ? "text-status-live" : "text-red-500"
                   }`}
                 >
-                  {hoverPct >= 0 ? "↑" : "↓"} {Math.abs(hoverPct)}%
+                  {hoverPct >= 0 ? "↑" : "▼"} {Math.abs(hoverPct)}%
                 </span>
               )}
             </div>
+            {comparePrev && activePoint.prevV !== undefined && (
+              <p className="mt-1 text-[11px] text-text-muted">
+                Prev ({formatGaDate(activePoint.prevDate)}):{" "}
+                <span className="font-semibold tabular-nums text-brand-highlight">
+                  {activePoint.prevV.toLocaleString()}
+                </span>
+              </p>
+            )}
           </div>
         )}
       </div>
