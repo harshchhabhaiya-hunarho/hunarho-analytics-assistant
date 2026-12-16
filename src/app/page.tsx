@@ -653,44 +653,53 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 1-Click Site Filter Tabs */}
-        {sites.length > 0 && (
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedSite("all")}
-              className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === "all"
-                ? "border-brand-primary bg-brand-primary text-white shadow-sm"
-                : "border-brand-primary/20 bg-white/80 text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-surface/70 dark:hover:text-text-primary"
-                }`}
-            >
-              All Websites ({sites.length})
-            </button>
-            {sites.map((s) => (
+        {/* 1-Click Site Filter Tabs + Date Range Filter (Single Row) */}
+        <div
+          className={`flex items-center justify-between gap-2.5 ${
+            datePreset === "custom" ? "flex-wrap" : "flex-nowrap"
+          }`}
+        >
+          {sites.length > 0 ? (
+            <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5">
               <button
-                key={s.id}
                 type="button"
-                onClick={() => setSelectedSite(s.id)}
-                className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === s.id
+                onClick={() => setSelectedSite("all")}
+                className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === "all"
                   ? "border-brand-primary bg-brand-primary text-white shadow-sm"
                   : "border-brand-primary/20 bg-white/80 text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-surface/70 dark:hover:text-text-primary"
                   }`}
               >
-                {s.name}
+                All Websites ({sites.length})
               </button>
-            ))}
-          </div>
-        )}
+              {sites.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedSite(s.id)}
+                  className={`hover-pill shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${selectedSite === s.id
+                    ? "border-brand-primary bg-brand-primary text-white shadow-sm"
+                    : "border-brand-primary/20 bg-white/80 text-text-muted hover:border-brand-primary hover:bg-bg-accent-soft/40 hover:text-brand-primary dark:border-border-subtle dark:bg-bg-surface/70 dark:hover:text-text-primary"
+                    }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div />
+          )}
 
-        {/* Date Range Filter */}
-        <DateRangePicker
-          value={datePreset}
-          onChange={setDatePreset}
-          customStart={customStart}
-          customEnd={customEnd}
-          onCustomStartChange={setCustomStart}
-          onCustomEndChange={setCustomEnd}
-        />
+          <div className="shrink-0">
+            <DateRangePicker
+              value={datePreset}
+              onChange={setDatePreset}
+              customStart={customStart}
+              customEnd={customEnd}
+              onCustomStartChange={setCustomStart}
+              onCustomEndChange={setCustomEnd}
+            />
+          </div>
+        </div>
 
         {snapshotError && (
           <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-500 dark:text-red-400">
