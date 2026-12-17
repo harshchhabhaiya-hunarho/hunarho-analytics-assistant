@@ -1,9 +1,14 @@
 import {
   type ConversationChannel,
   buildAnalyticsPrompt,
+  buildCombinedPrompt,
+  buildMetaAdsPrompt,
   getAISystemPrompt,
+  getCombinedSystemPrompt,
+  getMetaAdsSystemPrompt,
 } from "./aiContext";
 import type { AnalyticsSnapshot } from "./ga4";
+import type { MetaAdsSnapshot } from "./metaAds";
 
 const PREFERRED_GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
@@ -63,11 +68,10 @@ async function requestGeminiCompletion(
   return { text: null, retryAnotherModel };
 }
 
-export async function askGeminiAnalytics(
-  query: string,
-  snapshot: AnalyticsSnapshot,
+async function runGeminiChat(
+  systemPrompt: string,
+  userPrompt: string,
   history: Array<{ query: string; answer: string }> = [],
-  dateRangeLabel = "Today",
   channel: ConversationChannel = "chat"
 ): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -81,8 +85,7 @@ export async function askGeminiAnalytics(
           .join("\n")}\n`
       : "";
 
-  const systemPrompt = getAISystemPrompt(channel);
-  const prompt = `${systemPrompt}\n${historyText}\n${buildAnalyticsPrompt(query, snapshot, dateRangeLabel)}`;
+  const prompt = `${systemPrompt}\n${historyText}\n${userPrompt}`;
   const maxOutputTokens = channel === "live" ? 260 : 500;
 
   const envModel = process.env.GEMINI_MODEL?.trim();
@@ -104,4 +107,50 @@ export async function askGeminiAnalytics(
     console.error("Gemini request failed:", err);
     return null;
   }
+}
+
+export async function askGeminiAnalytics(
+  query: string,
+  snapshot: AnalyticsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGeminiChat(
+    getAISystemPrompt(channel),
+    buildAnalyticsPrompt(query, snapshot, dateRangeLabel),
+    history,
+    channel
+  );
+}
+
+export async function askGeminiMetaAds(
+  query: string,
+  snapshot: MetaAdsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGeminiChat(
+    getMetaAdsSystemPrompt(channel),
+    buildMetaAdsPrompt(query, snapshot, dateRangeLabel),
+    history,
+    channel
+  );
+}
+
+export async function askGeminiCombined(
+  query: string,
+  gaSnapshot: AnalyticsSnapshot,
+  metaSnapshot: MetaAdsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGeminiChat(
+    getCombinedSystemPrompt(channel),
+    buildCombinedPrompt(query, gaSnapshot, metaSnapshot, dateRangeLabel),
+    history,
+    channel
+  );
 }

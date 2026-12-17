@@ -1,9 +1,14 @@
 import {
   type ConversationChannel,
   buildAnalyticsPrompt,
+  buildCombinedPrompt,
+  buildMetaAdsPrompt,
   getAISystemPrompt,
+  getCombinedSystemPrompt,
+  getMetaAdsSystemPrompt,
 } from "./aiContext";
 import type { AnalyticsSnapshot } from "./ga4";
+import type { MetaAdsSnapshot } from "./metaAds";
 
 const PREFERRED_GROQ_MODELS = [
   "openai/gpt-oss-120b",
@@ -93,18 +98,15 @@ async function discoverGroqChatModels(apiKey: string): Promise<string[]> {
   }
 }
 
-export async function askGroqAnalytics(
-  query: string,
-  snapshot: AnalyticsSnapshot,
+async function runGroqChat(
+  systemPrompt: string,
+  userPrompt: string,
   history: Array<{ query: string; answer: string }> = [],
-  dateRangeLabel = "Today",
   channel: ConversationChannel = "chat"
 ): Promise<string | null> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const systemPrompt = getAISystemPrompt(channel);
-  const userPrompt = buildAnalyticsPrompt(query, snapshot, dateRangeLabel);
   const maxTokens = channel === "live" ? 240 : 480;
 
   const historyMessages = history
@@ -158,4 +160,50 @@ export async function askGroqAnalytics(
     console.error("Groq request failed:", err);
     return null;
   }
+}
+
+export async function askGroqAnalytics(
+  query: string,
+  snapshot: AnalyticsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGroqChat(
+    getAISystemPrompt(channel),
+    buildAnalyticsPrompt(query, snapshot, dateRangeLabel),
+    history,
+    channel
+  );
+}
+
+export async function askGroqMetaAds(
+  query: string,
+  snapshot: MetaAdsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGroqChat(
+    getMetaAdsSystemPrompt(channel),
+    buildMetaAdsPrompt(query, snapshot, dateRangeLabel),
+    history,
+    channel
+  );
+}
+
+export async function askGroqCombined(
+  query: string,
+  gaSnapshot: AnalyticsSnapshot,
+  metaSnapshot: MetaAdsSnapshot,
+  history: Array<{ query: string; answer: string }> = [],
+  dateRangeLabel = "Today",
+  channel: ConversationChannel = "chat"
+): Promise<string | null> {
+  return runGroqChat(
+    getCombinedSystemPrompt(channel),
+    buildCombinedPrompt(query, gaSnapshot, metaSnapshot, dateRangeLabel),
+    history,
+    channel
+  );
 }

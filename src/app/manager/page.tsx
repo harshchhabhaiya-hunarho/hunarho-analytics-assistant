@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer, RefreshCw } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
+import type { MetaAdsSnapshot } from "@/lib/metaAds";
 import { DATE_PRESETS } from "@/lib/dateRange";
 import { useSavedFilters } from "@/hooks/useSavedFilters";
 import { useValueFlash } from "@/hooks/useValueFlash";
@@ -11,6 +12,9 @@ import { AuroraBackground } from "@/components/ui/aurora-background";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { GlassSelect } from "@/components/GlassSelect";
 import { ExecutiveBriefCard } from "@/components/ExecutiveBriefCard";
+import { MetaExecutiveBriefCard } from "@/components/MetaExecutiveBriefCard";
+import { CrossChannelAttributionCard } from "@/components/CrossChannelAttributionCard";
+import { MetaDateRangesLiveTable } from "@/components/MetaDateRangesLiveTable";
 import { AudienceQualityCard } from "@/components/AudienceQualityCard";
 import { KeyEventsFunnelCard } from "@/components/KeyEventsFunnelCard";
 import { PeakHoursHeatmap } from "@/components/PeakHoursHeatmap";
@@ -44,6 +48,7 @@ export default function ManagerExecutivePage() {
 
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
+  const [metaSnapshot, setMetaSnapshot] = useState<MetaAdsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
@@ -57,7 +62,13 @@ export default function ManagerExecutivePage() {
           params.set("startDate", customStart);
           params.set("endDate", customEnd);
         }
-        const res = await fetch(`/api/analytics?${params.toString()}`);
+        const [res, metaRes] = await Promise.all([
+          fetch(`/api/analytics?${params.toString()}`, { cache: "no-store" }),
+          fetch(`/api/meta-ads?account=all&${params.toString()}`, { cache: "no-store" }),
+        ]);
+        if (metaRes.ok) {
+          setMetaSnapshot((await metaRes.json()) as MetaAdsSnapshot);
+        }
         if (res.ok) {
           const data = (await res.json()) as AnalyticsSnapshot & { sites?: SiteOption[] };
           if (data.sites) setSites(data.sites);
@@ -390,6 +401,33 @@ export default function ManagerExecutivePage() {
         {/* All Date Filters & Ranges Live Comparison Table (MongoDB synced) */}
         <DateRangesLiveTable
           selectedSite={selectedSite}
+          activePreset={datePreset}
+          customStart={customStart}
+          customEnd={customEnd}
+          refreshTick={refreshTick}
+          onSelectPreset={setDatePreset}
+        />
+
+        {/* Meta Ads Executive Brief & Cross-Channel Attribution */}
+        <MetaExecutiveBriefCard
+          snapshot={metaSnapshot}
+          selectedAccount="all"
+          datePreset={datePreset}
+          rangeLabel={rangeLabel}
+          customStart={customStart}
+          customEnd={customEnd}
+        />
+
+        <CrossChannelAttributionCard
+          selectedAccount="all"
+          selectedSite={selectedSite}
+          datePreset={datePreset}
+          customStart={customStart}
+          customEnd={customEnd}
+        />
+
+        <MetaDateRangesLiveTable
+          selectedAccount="all"
           activePreset={datePreset}
           customStart={customStart}
           customEnd={customEnd}

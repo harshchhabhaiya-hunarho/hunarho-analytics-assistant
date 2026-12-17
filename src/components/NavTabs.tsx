@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, LayoutDashboard, TrendingUp } from "lucide-react";
+import { BarChart3, LayoutDashboard, Megaphone, TrendingUp } from "lucide-react";
 
-export type NavTabId = "overview" | "manager" | "detailed";
+export type NavTabId = "overview" | "manager" | "detailed" | "ads";
 
 const NAV_ITEMS: Array<{
   id: NavTabId;
@@ -14,6 +14,7 @@ const NAV_ITEMS: Array<{
   { id: "overview", href: "/", label: "Overview", icon: LayoutDashboard },
   { id: "manager", href: "/manager", label: "Insights", icon: TrendingUp },
   { id: "detailed", href: "/analytics", label: "Detailed", icon: BarChart3 },
+  { id: "ads", href: "/ads", label: "Meta Ads", icon: Megaphone },
 ];
 
 /**

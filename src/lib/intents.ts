@@ -1,4 +1,5 @@
 import { AnalyticsSnapshot } from "./ga4";
+import type { MetaAdsSnapshot } from "./metaAds";
 
 export interface IntentResult {
   intent: string;
@@ -245,5 +246,92 @@ export function resolveVoiceIntent(
   return {
     intent: "fallback",
     answer: `For ${dateRangeLabel}, ${data.siteName} has ${data.todayVisitors} visitors and ${data.todayPageViews} pageviews, with ${data.activeUsers} active users right now. You can ask about top pages, countries, cities, devices, or traffic sources.`,
+  };
+}
+
+function fmtMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${currency} ${Math.round(amount).toLocaleString()}`;
+  }
+}
+
+export function resolveMetaAdsIntent(
+  rawQuery: string,
+  data: MetaAdsSnapshot,
+  dateRangeLabel = "the selected period"
+): IntentResult {
+  const q = rawQuery.toLowerCase().trim();
+
+  if (q.includes("fatigue") || q.includes("alert") || q.includes("waste") || q.includes("issue")) {
+    if (data.alerts.length === 0) {
+      return {
+        intent: "meta_alerts",
+        answer: `No ad fatigue or wasted-spend alerts were detected for ${data.accountName} across ${dateRangeLabel}.`,
+      };
+    }
+    return {
+      intent: "meta_alerts",
+      answer: data.alerts
+        .slice(0, 2)
+        .map((a) => `${a.title}: ${a.detail}`)
+        .join(" "),
+    };
+  }
+
+  if (q.includes("platform") || q.includes("instagram") || q.includes("facebook")) {
+    if (data.platforms.length === 0) {
+      return { intent: "meta_platforms", answer: "No platform breakdown is available." };
+    }
+    const summary = data.platforms
+      .slice(0, 3)
+      .map((p) => `${p.platform} (${fmtMoney(p.spend, data.currency)}, ${p.results} results, ${p.ctr}% CTR)`)
+      .join("; ");
+    return {
+      intent: "meta_platforms",
+      answer: `Platform split for ${dateRangeLabel}: ${summary}.`,
+    };
+  }
+
+  if (q.includes("creative") || q.includes("reel") || q.includes("hook") || q.includes("ad ")) {
+    if (data.creatives.length === 0) {
+      return { intent: "meta_creatives", answer: "No ad creative data is available." };
+    }
+    const top = [...data.creatives].sort((a, b) => b.results - a.results)[0];
+    return {
+      intent: "meta_creatives",
+      answer: `Top creative is "${top.adName}" with ${top.results} results at ${fmtMoney(top.costPerResult, data.currency)} per result and ${top.ctr}% CTR.`,
+    };
+  }
+
+  if (q.includes("campaign") || q.includes("cpl") || q.includes("cost per")) {
+    if (data.campaigns.length === 0) {
+      return { intent: "meta_campaigns", answer: "No campaign data is available for this period." };
+    }
+    const summary = data.campaigns
+      .slice(0, 3)
+      .map((c) => `${c.name} (${fmtMoney(c.spend, data.currency)}, ${c.results} results, CPL ${fmtMoney(c.costPerResult, data.currency)})`)
+      .join("; ");
+    return {
+      intent: "meta_campaigns",
+      answer: `Top Meta campaigns for ${dateRangeLabel}: ${summary}.`,
+    };
+  }
+
+  if (q.includes("roas") || q.includes("revenue") || q.includes("purchase")) {
+    return {
+      intent: "meta_roas",
+      answer: `For ${dateRangeLabel}, ${data.accountName} achieved ${data.roas.toFixed(2)}x ROAS (${fmtMoney(data.purchaseValue, data.currency)} purchase value on ${fmtMoney(data.spend, data.currency)} spend).`,
+    };
+  }
+
+  return {
+    intent: "meta_summary",
+    answer: `For ${dateRangeLabel}, ${data.accountName} spent ${fmtMoney(data.spend, data.currency)} across ${data.impressions.toLocaleString()} impressions, generating ${data.clicks.toLocaleString()} clicks (${data.ctr}% CTR) and ${data.results} results at ${fmtMoney(data.costPerResult, data.currency)} per result.`,
   };
 }

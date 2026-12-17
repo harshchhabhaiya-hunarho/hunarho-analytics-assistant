@@ -9,6 +9,7 @@ import {
   Globe,
   History,
   LayoutDashboard,
+  Megaphone,
   Menu,
   Mic,
   Moon,
@@ -556,6 +557,17 @@ export default function Home() {
                 <span className="inline-flex items-center gap-2.5">
                   <BarChart3 className="h-4 w-4 text-text-muted" />
                   Detailed Analytics
+                </span>
+                <span className="text-[11px] text-text-muted">→</span>
+              </Link>
+              <Link
+                href="/ads"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-text-primary hover:bg-bg-primary/80 transition"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Megaphone className="h-4 w-4 text-text-muted" />
+                  Meta Ads Manager
                 </span>
                 <span className="text-[11px] text-text-muted">→</span>
               </Link>

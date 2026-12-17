@@ -9,7 +9,9 @@ import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 function LiveContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const source = searchParams.get("source") === "meta" ? "meta" : "ga4";
   const site = searchParams.get("site") ?? "avgc-hunarho";
+  const account = searchParams.get("account") ?? "all";
   const preset = searchParams.get("preset") ?? "last_7_days";
   const startDate = searchParams.get("startDate") ?? "";
   const endDate = searchParams.get("endDate") ?? "";
@@ -31,12 +33,13 @@ function LiveContent() {
       if (!trimmed) return;
       setLoading(true);
       try {
-        const res = await fetch("/api/analytics", {
+        const endpoint = source === "meta" ? "/api/meta-ads" : "/api/analytics";
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             query: trimmed,
-            site,
+            ...(source === "meta" ? { account } : { site }),
             preset,
             startDate: startDate || undefined,
             endDate: endDate || undefined,
@@ -58,7 +61,7 @@ function LiveContent() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [site, preset, startDate, endDate, sessionId]
+    [source, account, site, preset, startDate, endDate, sessionId]
   );
 
   const { isListening, isSpeaking, startListening, stopListening, speak } =
@@ -110,7 +113,13 @@ function LiveContent() {
       <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
         {!currentTurn ? (
           <p className="text-base text-text-muted">
-            {loading ? "Analyzing GA4 data..." : "Speak your analytics question..."}
+            {loading
+              ? source === "meta"
+                ? "Analyzing Meta Ads data..."
+                : "Analyzing GA4 data..."
+              : source === "meta"
+                ? "Speak your Meta Ads question..."
+                : "Speak your analytics question..."}
           </p>
         ) : (
           <div className="w-full space-y-6">
@@ -157,7 +166,7 @@ function LiveContent() {
           onClick={() => {
             endedRef.current = true;
             stopListening(true);
-            router.push("/");
+            router.push(source === "meta" ? "/ads" : "/");
           }}
           className="flex flex-col items-center gap-2 cursor-pointer group"
         >

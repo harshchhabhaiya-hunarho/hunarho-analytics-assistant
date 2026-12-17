@@ -311,3 +311,62 @@ export function formatResolvedDateRange(range: {
   const eStr = end.toLocaleDateString("en-US", opts);
   return sStr === eStr ? `${sStr}, ${end.getFullYear()}` : `${sStr} – ${eStr}`;
 }
+
+export interface IsoDateRange {
+  since: string;
+  until: string;
+}
+
+/**
+ * Resolves any preset (or custom range) into concrete YYYY-MM-DD bounds
+ * compatible with Meta Marketing API `time_range`.
+ */
+export function resolveIsoDateRange(
+  preset?: string | null,
+  customStart?: string | null,
+  customEnd?: string | null
+): IsoDateRange {
+  const gaRange = resolveDateRange(preset, customStart, customEnd);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = parseGaDateString(gaRange.startDate, today);
+  const end = parseGaDateString(gaRange.endDate, today);
+  return { since: fmt(start), until: fmt(end) };
+}
+
+/**
+ * Converts a GA4-style range (including relative tokens) into concrete
+ * YYYY-MM-DD bounds for Meta Marketing API queries.
+ */
+export function toIsoDateRange(range: {
+  startDate: string;
+  endDate: string;
+}): IsoDateRange {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = parseGaDateString(range.startDate, today);
+  const end = parseGaDateString(range.endDate, today);
+  return { since: fmt(start), until: fmt(end) };
+}
+
+/**
+ * Returns the equal-length preceding YYYY-MM-DD date range immediately
+ * before `range` for Meta Ads period-over-period comparisons.
+ */
+export function getPreviousIsoDateRange(range: IsoDateRange): IsoDateRange {
+  const prev = getPreviousDateRange({
+    startDate: range.since,
+    endDate: range.until,
+  });
+  return { since: prev.startDate, until: prev.endDate };
+}
+
+/**
+ * Generates an ordered list of YYYY-MM-DD keys covering every day in `range`
+ * (up to 366 days) so zero-spend days remain visible in Meta Ads trend charts.
+ */
+export function expandIsoDateKeys(range: IsoDateRange): string[] {
+  return expandGaDateKeys({ startDate: range.since, endDate: range.until }).map(
+    (k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`
+  );
+}

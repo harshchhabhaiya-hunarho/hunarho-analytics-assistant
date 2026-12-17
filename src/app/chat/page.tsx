@@ -32,15 +32,34 @@ const STARTER_PROMPTS = [
   "Compare desktop vs mobile traffic",
 ];
 
+const META_STARTER_PROMPTS = [
+  "How much did we spend on Meta Ads?",
+  "Which campaign has the lowest cost per result?",
+  "Compare Facebook vs Instagram performance",
+  "Are there any ad fatigue or budget alerts?",
+];
+
+const COMBINED_STARTER_PROMPTS = [
+  "Compare Meta Ads spend vs GA4 website traffic this week",
+  "How well do Meta link clicks convert into GA4 sessions?",
+  "Which Meta campaign + landing page drives best engagement?",
+  "Give me an executive growth summary across Ads & Web",
+];
+
 function ChatContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
   const urlSessionId = searchParams.get("sessionId") ?? "";
+  const rawSource = searchParams.get("source");
+  const initialSource: "ga4" | "meta" | "combined" =
+    rawSource === "meta" ? "meta" : rawSource === "combined" ? "combined" : "ga4";
   const site = searchParams.get("site") ?? "avgc-hunarho";
+  const account = searchParams.get("account") ?? "all";
   const preset = searchParams.get("preset") ?? "last_7_days";
   const startDate = searchParams.get("startDate") ?? "";
   const endDate = searchParams.get("endDate") ?? "";
 
+  const [source, setSource] = useState<"ga4" | "meta" | "combined">(initialSource);
   const [sessionId, setSessionId] = useState(() => urlSessionId || `sess_${Date.now()}`);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -59,7 +78,12 @@ function ChatContent() {
   });
 
   const sendMessage = useCallback(
-    async (text: string, currentMessages: Message[], activeSessionId: string) => {
+    async (
+      text: string,
+      currentMessages: Message[],
+      activeSessionId: string,
+      activeSource: "ga4" | "meta" | "combined" = source
+    ) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       const msgId = `${Date.now()}`;
@@ -67,12 +91,22 @@ function ChatContent() {
       setLoading(true);
 
       try {
-        const res = await fetch("/api/analytics", {
+        const endpoint =
+          activeSource === "meta"
+            ? "/api/meta-ads"
+            : activeSource === "combined"
+              ? "/api/meta-ads/combined"
+              : "/api/analytics";
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             query: trimmed,
-            site,
+            ...(activeSource === "meta"
+              ? { account }
+              : activeSource === "combined"
+                ? { site, account }
+                : { site }),
             preset,
             startDate: startDate || undefined,
             endDate: endDate || undefined,
@@ -113,7 +147,7 @@ function ChatContent() {
         setLoading(false);
       }
     },
-    [site, preset, startDate, endDate]
+    [source, account, site, preset, startDate, endDate]
   );
 
   useEffect(() => {
@@ -189,19 +223,54 @@ function ChatContent() {
         <div className="glass-panel mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-gradient-to-r from-[#cdd4fb]/35 via-white/85 to-[#ffc53a]/15 dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-2.5 shadow-lg">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
-              href="/"
+              href={source === "meta" ? "/ads" : "/"}
               className="hover-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border-subtle bg-bg-surface/80 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-primary cursor-pointer sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">{source === "meta" ? "Meta Ads" : "Dashboard"}</span>
               <span className="sm:hidden">Back</span>
             </Link>
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <h1 className="truncate text-sm font-semibold sm:text-base">Hunarho Analytics Chat</h1>
+              <h1 className="truncate text-sm font-semibold sm:text-base">
+                {source === "meta"
+                  ? "Hunarho Ads AI Chat"
+                  : source === "combined"
+                    ? "Hunarho Growth AI (GA4 + Meta)"
+                    : "Hunarho Analytics Chat"}
+              </h1>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <div className="inline-flex rounded-xl border border-border-subtle bg-bg-surface/80 p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setSource("ga4")}
+                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  source === "ga4" ? "bg-brand-primary text-white" : "text-text-muted"
+                }`}
+              >
+                GA4
+              </button>
+              <button
+                type="button"
+                onClick={() => setSource("meta")}
+                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  source === "meta" ? "bg-brand-primary text-white" : "text-text-muted"
+                }`}
+              >
+                Meta Ads
+              </button>
+              <button
+                type="button"
+                onClick={() => setSource("combined")}
+                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  source === "combined" ? "bg-brand-primary text-white" : "text-text-muted"
+                }`}
+              >
+                Combined
+              </button>
+            </div>
             {messages.length > 0 && (
               <button
                 type="button"
@@ -231,13 +300,22 @@ function ChatContent() {
           {messages.length === 0 && !loading && (
             <div className="flex min-h-72 flex-col items-center justify-center px-2 text-center">
               <p className="text-lg font-medium text-text-primary">
-                Ask anything about your website analytics
+                {source === "meta"
+                  ? "Ask anything about your Meta Ads performance"
+                  : source === "combined"
+                    ? "Ask across both GA4 & Meta Ads together"
+                    : "Ask anything about your website analytics"}
               </p>
               <p className="mt-1 max-w-md text-xs text-text-muted">
                 Ask follow-up questions naturally, switch date ranges like &ldquo;last 1 month&rdquo;, or tap a prompt below to start.
               </p>
               <div className="mt-5 flex max-w-xl flex-wrap items-center justify-center gap-2">
-                {STARTER_PROMPTS.map((prompt) => (
+                {(source === "meta"
+                  ? META_STARTER_PROMPTS
+                  : source === "combined"
+                    ? COMBINED_STARTER_PROMPTS
+                    : STARTER_PROMPTS
+                ).map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -327,7 +405,11 @@ function ChatContent() {
                         <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-primary [animation-delay:-0.1s] dark:bg-brand-highlight" />
                         <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-primary dark:bg-brand-highlight" />
                       </span>
-                      Analyzing GA4 data...
+                      {source === "meta"
+                        ? "Analyzing Meta Ads data..."
+                        : source === "combined"
+                          ? "Analyzing GA4 + Meta Ads data..."
+                          : "Analyzing GA4 data..."}
                     </div>
                   </div>
                 )}

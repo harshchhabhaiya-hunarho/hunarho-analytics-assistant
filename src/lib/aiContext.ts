@@ -1,4 +1,5 @@
 import type { AnalyticsSnapshot } from "./ga4";
+import type { MetaAdsSnapshot } from "./metaAds";
 
 export type ConversationChannel = "chat" | "live";
 
@@ -143,5 +144,271 @@ export function extractAnswerAndSuggestions(
     answer: answer || rawText.trim(),
     followUps:
       parsed.length > 0 ? parsed : getFollowUpSuggestions(query, snapshot, dateRangeLabel),
+  };
+}
+
+export function getMetaAdsSystemPrompt(channel: ConversationChannel = "chat"): string {
+  if (channel === "live") {
+    return `You are Hunarho Ads AI, a warm, sharp performance-marketing voice copilot for Meta Ads Manager (Facebook & Instagram Ads).
+Rules:
+- Keep answers concise (1-3 natural spoken sentences) with NO markdown, NO asterisks, NO bullet lists.
+- Use ONLY the provided Meta Ads data for selectedDateRange; never invent numbers.
+- Cite exact spend, currency, CTR, CPC, CPL (costPerResult), results/leads, or ROAS when relevant.
+- Remember prior turns seamlessly for follow-up questions ("what about Instagram?", "which creative won?").`;
+  }
+
+  return `You are Hunarho Ads AI, an expert Meta Ads Manager copilot (Facebook & Instagram Marketing API).
+Have a clear, analytical conversation using ONLY the provided Meta Ads snapshot.
+Rules:
+- Always cite exact numbers with currency, percentages, or ROAS multipliers where helpful.
+- Compare current metrics against previous period totals, highlight winning vs. fatigued creatives/campaigns, and flag wasted spend when present.
+- Keep responses concise (2-4 sentences or short structured points).
+- At the very end of your response, add ONE line starting exactly with "SUGGESTIONS:" containing 3 short follow-up questions separated by " | ".
+- Never invent numbers.`;
+}
+
+export function buildMetaAdsPrompt(
+  query: string,
+  snapshot: MetaAdsSnapshot,
+  dateRangeLabel: string
+): string {
+  const compact = {
+    account: snapshot.accountName,
+    currency: snapshot.currency,
+    isDemoPreview: snapshot.isDemo,
+    selectedDateRange: dateRangeLabel,
+    spend: snapshot.spend,
+    prevSpend: snapshot.prevSpend,
+    impressions: snapshot.impressions,
+    reach: snapshot.reach,
+    frequency: snapshot.frequency,
+    clicks: snapshot.clicks,
+    linkClicks: snapshot.linkClicks,
+    landingPageViews: snapshot.landingPageViews,
+    ctrPct: snapshot.ctr,
+    linkCtrPct: snapshot.linkCtr,
+    cpc: snapshot.cpc,
+    prevCpc: snapshot.prevCpc,
+    cpm: snapshot.cpm,
+    leads: snapshot.leads,
+    purchases: snapshot.purchases,
+    results: snapshot.results,
+    prevResults: snapshot.prevResults,
+    costPerResult: snapshot.costPerResult,
+    purchaseValue: snapshot.purchaseValue,
+    roas: snapshot.roas,
+    topCampaigns: snapshot.campaigns.slice(0, 8).map((c) => ({
+      name: c.name,
+      status: c.effectiveStatus,
+      objective: c.objective,
+      spend: c.spend,
+      ctr: c.ctr,
+      cpc: c.cpc,
+      frequency: c.frequency,
+      results: c.results,
+      costPerResult: c.costPerResult,
+      roas: c.roas,
+    })),
+    topCreatives: snapshot.creatives.slice(0, 6).map((cr) => ({
+      adName: cr.adName,
+      spend: cr.spend,
+      ctr: cr.ctr,
+      results: cr.results,
+      costPerResult: cr.costPerResult,
+      hookRatePct: cr.hookRate,
+      holdRatePct: cr.holdRate,
+    })),
+    platforms: snapshot.platforms,
+    placements: snapshot.placements.slice(0, 6),
+    topCountries: snapshot.topCountries.slice(0, 6),
+    alerts: snapshot.alerts.map((a) => ({ severity: a.severity, title: a.title, detail: a.detail })),
+    dailyTrend: snapshot.dailyTrend.slice(-31),
+    accountBreakdown: snapshot.accountBreakdown,
+  };
+
+  return `Selected Date Range: ${dateRangeLabel}\nMeta Ads Data (already filtered for ${dateRangeLabel}):\n${JSON.stringify(compact)}\n\nUser Question: "${query}"`;
+}
+
+export function getMetaAdsFollowUpSuggestions(
+  query: string,
+  snapshot: MetaAdsSnapshot
+): string[] {
+  const q = query.toLowerCase();
+  const candidates: string[] = [];
+
+  if (!q.includes("campaign") && snapshot.campaigns.length > 0) {
+    candidates.push("Which campaign has the lowest cost per result?");
+  }
+  if (!q.includes("instagram") && !q.includes("platform") && snapshot.platforms.length > 0) {
+    candidates.push("Compare Facebook vs Instagram performance");
+  }
+  if (!q.includes("creative") && !q.includes("ad") && snapshot.creatives.length > 0) {
+    candidates.push("Which ad creative is performing best?");
+  }
+  if (!q.includes("fatigue") && !q.includes("alert")) {
+    candidates.push("Are there any ad fatigue or budget alerts?");
+  }
+  if (!q.includes("roas") && snapshot.purchaseValue > 0) {
+    candidates.push("What is our ROAS across campaigns?");
+  }
+
+  return candidates.slice(0, 3);
+}
+
+export function extractMetaAnswerAndSuggestions(
+  rawText: string,
+  query: string,
+  snapshot: MetaAdsSnapshot
+): { answer: string; followUps: string[] } {
+  const markerMatch = rawText.match(/\n?\s*SUGGESTIONS:\s*(.+)$/i);
+  if (!markerMatch) {
+    return {
+      answer: rawText.trim(),
+      followUps: getMetaAdsFollowUpSuggestions(query, snapshot),
+    };
+  }
+
+  const answer = rawText.slice(0, markerMatch.index).trim();
+  const parsed = markerMatch[1]
+    .split("|")
+    .map((s) => s.trim().replace(/^[-•\d.)\s]+/, ""))
+    .filter((s) => s.length > 4)
+    .slice(0, 3);
+
+  return {
+    answer: answer || rawText.trim(),
+    followUps: parsed.length > 0 ? parsed : getMetaAdsFollowUpSuggestions(query, snapshot),
+  };
+}
+
+export function getCombinedSystemPrompt(channel: ConversationChannel = "chat"): string {
+  if (channel === "live") {
+    return `You are Hunarho Growth AI, a unified voice analytics & paid ads copilot combining Google Analytics 4 (GA4) and Meta Ads Manager.
+Rules:
+- Keep answers concise (1-3 natural spoken sentences) with NO markdown or bullet lists.
+- Connect paid ad spend/clicks from Meta Ads with actual website traffic, engagement, and conversions in GA4.
+- Never invent numbers; cite exact metrics from the provided GA4 and Meta Ads snapshots.`;
+  }
+
+  return `You are Hunarho Growth AI, an executive cross-channel analyst combining Google Analytics 4 (GA4) and Meta Ads Manager.
+Connect paid acquisition (Meta Ads spend, CTR, link clicks, CPL, ROAS) with on-site website behavior (GA4 visitors, sessions, engagement rate, top pages, and Meta-attributed UTMs).
+Rules:
+- Use ONLY the provided live GA4 and Meta Ads snapshots; never invent numbers.
+- Surface true funnel efficiency (click-to-session ratio, cost per engaged visit, top landing pages, and any ad fatigue).
+- Keep answers crisp and well-structured.
+- At the very end of your response, add ONE line starting exactly with "SUGGESTIONS:" containing 3 short follow-up questions separated by " | ".`;
+}
+
+export function buildCombinedPrompt(
+  query: string,
+  gaSnapshot: AnalyticsSnapshot,
+  metaSnapshot: MetaAdsSnapshot,
+  dateRangeLabel: string
+): string {
+  const metaUtmSources = (gaSnapshot.topSources ?? []).filter((s) =>
+    /(facebook|fb|instagram|ig|meta)/i.test(s.source)
+  );
+  const gaSessionsFromMeta = metaUtmSources.reduce((acc, s) => acc + s.sessions, 0);
+
+  const payload = {
+    selectedDateRange: dateRangeLabel,
+    ga4: {
+      website: gaSnapshot.siteName,
+      realtimeActiveUsers: gaSnapshot.activeUsers,
+      visitors: gaSnapshot.todayVisitors,
+      prevVisitors: gaSnapshot.prevVisitors,
+      pageViews: gaSnapshot.todayPageViews,
+      sessions: gaSnapshot.sessions,
+      engagementRatePct:
+        gaSnapshot.engagementRate !== undefined
+          ? Number((gaSnapshot.engagementRate * 100).toFixed(1))
+          : undefined,
+      topPages: gaSnapshot.topPages.slice(0, 6),
+      topSources: gaSnapshot.topSources.slice(0, 6),
+      metaUtmSourcesInGa4: metaUtmSources,
+      gaSessionsFromMetaUtms: gaSessionsFromMeta,
+    },
+    metaAds: {
+      account: metaSnapshot.accountName,
+      currency: metaSnapshot.currency,
+      isDemoPreview: metaSnapshot.isDemo,
+      spend: metaSnapshot.spend,
+      prevSpend: metaSnapshot.prevSpend,
+      impressions: metaSnapshot.impressions,
+      clicks: metaSnapshot.clicks,
+      linkClicks: metaSnapshot.linkClicks,
+      ctrPct: metaSnapshot.ctr,
+      cpc: metaSnapshot.cpc,
+      results: metaSnapshot.results,
+      costPerResult: metaSnapshot.costPerResult,
+      roas: metaSnapshot.roas,
+      topCampaigns: metaSnapshot.campaigns.slice(0, 5).map((c) => ({
+        name: c.name,
+        spend: c.spend,
+        results: c.results,
+        costPerResult: c.costPerResult,
+        ctr: c.ctr,
+      })),
+      platforms: metaSnapshot.platforms,
+      alerts: metaSnapshot.alerts.map((a) => a.title),
+    },
+    crossChannelFunnel: {
+      metaLinkClicks: metaSnapshot.linkClicks,
+      ga4MetaSessions: gaSessionsFromMeta,
+      clickToSessionPct:
+        metaSnapshot.linkClicks > 0 && gaSessionsFromMeta > 0
+          ? Number(((gaSessionsFromMeta / metaSnapshot.linkClicks) * 100).toFixed(1))
+          : 0,
+      costPerGa4MetaSession:
+        gaSessionsFromMeta > 0
+          ? Number((metaSnapshot.spend / gaSessionsFromMeta).toFixed(2))
+          : 0,
+    },
+  };
+
+  return `Selected Date Range: ${dateRangeLabel}\nUnified GA4 + Meta Ads Snapshot:\n${JSON.stringify(payload)}\n\nUser Question: "${query}"`;
+}
+
+export function getCombinedFollowUpSuggestions(query: string): string[] {
+  const q = query.toLowerCase();
+  const candidates = [
+    !q.includes("drop") && !q.includes("click")
+      ? "How well do Meta link clicks convert into GA4 sessions?"
+      : null,
+    !q.includes("campaign")
+      ? "Which Meta campaign brings the best ROI vs website traffic?"
+      : null,
+    !q.includes("page")
+      ? "Which website pages get the most engagement right now?"
+      : null,
+    !q.includes("fatigue")
+      ? "Are any Meta ads fatigued or wasting budget?"
+      : null,
+  ].filter((x): x is string => Boolean(x));
+
+  return candidates.slice(0, 3);
+}
+
+export function extractCombinedAnswerAndSuggestions(
+  rawText: string,
+  query: string
+): { answer: string; followUps: string[] } {
+  const markerMatch = rawText.match(/\n?\s*SUGGESTIONS:\s*(.+)$/i);
+  if (!markerMatch) {
+    return {
+      answer: rawText.trim(),
+      followUps: getCombinedFollowUpSuggestions(query),
+    };
+  }
+  const answer = rawText.slice(0, markerMatch.index).trim();
+  const parsed = markerMatch[1]
+    .split("|")
+    .map((s) => s.trim().replace(/^[-•\d.)\s]+/, ""))
+    .filter((s) => s.length > 4)
+    .slice(0, 3);
+
+  return {
+    answer: answer || rawText.trim(),
+    followUps: parsed.length > 0 ? parsed : getCombinedFollowUpSuggestions(query),
   };
 }

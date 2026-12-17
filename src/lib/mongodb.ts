@@ -1,5 +1,6 @@
 import { MongoClient, ObjectId, type Collection, type Db } from "mongodb";
 import type { AnalyticsSnapshot } from "./ga4";
+import type { MetaAdsSnapshot } from "./metaAds";
 
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 
@@ -11,12 +12,41 @@ export interface AnalyticsSnapshotDoc extends AnalyticsSnapshot {
 export interface ChatDoc {
   _id?: ObjectId;
   sessionId?: string;
+  source?: "ga4" | "meta" | "combined";
   query: string;
   answer: string;
   intent: string;
   mode: "groq" | "gemini" | "rules";
   createdAt: Date;
   updatedAt?: Date;
+}
+
+export interface MetaAdsSnapshotDoc extends MetaAdsSnapshot {
+  _id?: ObjectId;
+  recordedAt: Date;
+}
+
+export interface MetaDateRangeSnapshotDoc {
+  _id?: ObjectId;
+  accountId: string;
+  preset: string;
+  label: string;
+  rangeLabel: string;
+  since: string;
+  until: string;
+  currency: string;
+  spend: number;
+  prevSpend: number;
+  spendChangePct: number;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  cpc: number;
+  results: number;
+  prevResults: number;
+  costPerResult: number;
+  roas: number;
+  updatedAt: Date;
 }
 
 export interface DateRangeSnapshotDoc {
@@ -44,6 +74,8 @@ declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
   var _mongoIndexesReady: boolean | undefined;
   var _mongoDateRangeIndexReady: boolean | undefined;
+  var _mongoMetaIndexesReady: boolean | undefined;
+  var _mongoMetaDateRangeIndexReady: boolean | undefined;
 }
 
 function getMongoClient(): Promise<MongoClient> | null {
@@ -91,6 +123,28 @@ async function getDateRangesCollection(): Promise<Collection<DateRangeSnapshotDo
   if (!global._mongoDateRangeIndexReady) {
     await col.createIndex({ siteId: 1, preset: 1 }, { unique: true });
     global._mongoDateRangeIndexReady = true;
+  }
+  return col;
+}
+
+async function getMetaSnapshotsCollection(): Promise<Collection<MetaAdsSnapshotDoc> | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const col = db.collection<MetaAdsSnapshotDoc>("meta_ads_snapshots");
+  if (!global._mongoMetaIndexesReady) {
+    await col.createIndex({ accountId: 1, recordedAt: -1 });
+    global._mongoMetaIndexesReady = true;
+  }
+  return col;
+}
+
+async function getMetaDateRangesCollection(): Promise<Collection<MetaDateRangeSnapshotDoc> | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const col = db.collection<MetaDateRangeSnapshotDoc>("meta_ads_date_ranges");
+  if (!global._mongoMetaDateRangeIndexReady) {
+    await col.createIndex({ accountId: 1, preset: 1 }, { unique: true });
+    global._mongoMetaDateRangeIndexReady = true;
   }
   return col;
 }
@@ -290,6 +344,115 @@ export async function listDateRangeRows(siteId: string): Promise<DateRangeSnapsh
     return col.find({ siteId }).toArray();
   } catch (err) {
     console.error("MongoDB listDateRangeRows error:", err);
+    return [];
+  }
+}
+
+// ==========================================
+// Meta Ads Snapshots & Date Ranges CRUD
+// ==========================================
+
+export async function saveMetaSnapshotIfDue(snapshot: MetaAdsSnapshot): Promise<void> {
+  if (snapshot.isDemo) return;
+  try {
+    const col = await getMetaSnapshotsCollection();
+    if (!col) return;
+
+    const latest = await col.findOne(
+      { accountId: snapshot.accountId },
+      { sort: { recordedAt: -1 }, projection: { recordedAt: 1 } }
+    );
+
+    const now = Date.now();
+    const lastTime = latest?.recordedAt ? new Date(latest.recordedAt).getTime() : 0;
+    if (!latest || now - lastTime >= THIRTY_MINUTES_MS) {
+      await col.insertOne({ ...snapshot, recordedAt: new Date(now) });
+    }
+  } catch (err) {
+    console.error("MongoDB saveMetaSnapshotIfDue error:", err);
+  }
+}
+
+export async function createMetaSnapshotRecord(
+  snapshot: MetaAdsSnapshot
+): Promise<MetaAdsSnapshotDoc | null> {
+  const col = await getMetaSnapshotsCollection();
+  if (!col) return null;
+  const doc: MetaAdsSnapshotDoc = { ...snapshot, recordedAt: new Date() };
+  const res = await col.insertOne(doc);
+  return { ...doc, _id: res.insertedId };
+}
+
+export async function listMetaSnapshotRecords(
+  limit = 48,
+  accountId?: string,
+  skip = 0
+): Promise<MetaAdsSnapshotDoc[]> {
+  const col = await getMetaSnapshotsCollection();
+  if (!col) return [];
+  const filter = accountId ? { accountId } : {};
+  return col
+    .find(filter)
+    .sort({ recordedAt: -1 })
+    .skip(Math.max(skip, 0))
+    .limit(limit)
+    .toArray();
+}
+
+export async function countMetaSnapshotRecords(accountId?: string): Promise<number> {
+  const col = await getMetaSnapshotsCollection();
+  if (!col) return 0;
+  const filter = accountId ? { accountId } : {};
+  return col.countDocuments(filter);
+}
+
+export async function deleteMetaSnapshotRecord(id: string): Promise<boolean> {
+  const col = await getMetaSnapshotsCollection();
+  if (!col || !ObjectId.isValid(id)) return false;
+  const res = await col.deleteOne({ _id: new ObjectId(id) });
+  return res.deletedCount > 0;
+}
+
+export async function upsertMetaDateRangeRows(
+  accountId: string,
+  rows: Array<Omit<MetaDateRangeSnapshotDoc, "_id" | "accountId" | "updatedAt">>
+): Promise<boolean> {
+  try {
+    const col = await getMetaDateRangesCollection();
+    if (!col || rows.length === 0) return false;
+    const now = new Date();
+    await col.bulkWrite(
+      rows.map((row) => ({
+        updateOne: {
+          filter: { accountId, preset: row.preset },
+          update: {
+            $set: {
+              ...row,
+              accountId,
+              updatedAt: now,
+            },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
+    return true;
+  } catch (err) {
+    console.error("MongoDB upsertMetaDateRangeRows error:", err);
+    return false;
+  }
+}
+
+export async function listMetaDateRangeRows(
+  accountId: string
+): Promise<MetaDateRangeSnapshotDoc[]> {
+  try {
+    const col = await getMetaDateRangesCollection();
+    if (!col) return [];
+    return col.find({ accountId }).toArray();
+  } catch (err) {
+    console.error("MongoDB listMetaDateRangeRows error:", err);
     return [];
   }
 }
