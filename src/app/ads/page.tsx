@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   BarChart3,
+  GraduationCap,
   LayoutDashboard,
   Megaphone,
   Menu,
@@ -33,6 +34,7 @@ import { MetaExecutiveBriefCard } from "@/components/MetaExecutiveBriefCard";
 import { CrossChannelAttributionCard } from "@/components/CrossChannelAttributionCard";
 import { MetaDateRangesLiveTable } from "@/components/MetaDateRangesLiveTable";
 import { MetaSnapshotHistoryCard } from "@/components/MetaSnapshotHistoryCard";
+import { SchoolAdmissionsTrackerCard } from "@/components/SchoolAdmissionsTrackerCard";
 import { WorldHeatMap } from "@/components/WorldHeatmap";
 
 interface MetaAccountOption {
@@ -166,7 +168,7 @@ export default function MetaAdsDashboardPage() {
     const trimmed = queryText.trim();
     if (!trimmed) return;
     router.push(
-      `/chat?source=meta&q=${encodeURIComponent(trimmed)}&account=${encodeURIComponent(
+      `/chat?source=combined&q=${encodeURIComponent(trimmed)}&account=${encodeURIComponent(
         selectedAccount
       )}&preset=${encodeURIComponent(datePreset)}`
     );
@@ -192,11 +194,11 @@ export default function MetaAdsDashboardPage() {
 
           <div className="no-print flex shrink-0 items-center gap-1.5">
             <Link
-              href={`/live?source=meta&account=${encodeURIComponent(selectedAccount)}&preset=${encodeURIComponent(datePreset)}`}
+              href={`/live?source=combined&account=${encodeURIComponent(selectedAccount)}&preset=${encodeURIComponent(datePreset)}`}
               className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-primary/60 px-3 text-xs font-medium text-text-primary hover:border-brand-primary/60 transition"
             >
               <Mic className="h-3.5 w-3.5 text-status-live" />
-              <span>Voice Ads AI</span>
+              <span>Live Voice AI</span>
             </Link>
 
             <button
@@ -310,6 +312,13 @@ export default function MetaAdsDashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/ads/school"
+              className="hover-pill inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-95 transition"
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              School Owner View
+            </Link>
+            <Link
               href="/ads/campaigns"
               className="hover-pill inline-flex items-center gap-1 rounded-xl border border-border-subtle bg-bg-surface/80 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-primary transition"
             >
@@ -362,7 +371,7 @@ export default function MetaAdsDashboardPage() {
             </div>
 
             <Link
-              href={`/live?source=meta&account=${encodeURIComponent(selectedAccount)}&preset=${encodeURIComponent(datePreset)}`}
+              href={`/live?source=combined&account=${encodeURIComponent(selectedAccount)}&preset=${encodeURIComponent(datePreset)}`}
               className="hover-pill inline-flex items-center gap-2 self-start rounded-xl bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white shadow-sm sm:self-auto"
             >
               <Mic className="h-3.5 w-3.5" />
@@ -395,7 +404,7 @@ export default function MetaAdsDashboardPage() {
                 type="button"
                 onClick={() =>
                   router.push(
-                    `/chat?source=meta&q=${encodeURIComponent(cmd)}&account=${encodeURIComponent(
+                    `/chat?source=combined&q=${encodeURIComponent(cmd)}&account=${encodeURIComponent(
                       selectedAccount
                     )}&preset=${encodeURIComponent(datePreset)}`
                   )
@@ -635,6 +644,14 @@ export default function MetaAdsDashboardPage() {
           datePreset={datePreset}
           customStart={customStart}
           customEnd={customEnd}
+        />
+
+        {/* School Admissions Funnel & Fee ROI Tracker */}
+        <SchoolAdmissionsTrackerCard
+          snapshot={snapshot}
+          selectedAccount={selectedAccount}
+          datePreset={datePreset}
+          rangeLabel={rangeLabel}
         />
 
         {/* Platform & Placement Breakdown */}

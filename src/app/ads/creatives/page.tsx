@@ -38,6 +38,7 @@ export default function MetaCreativesPage() {
   const [snapshot, setSnapshot] = useState<MetaAdsSnapshot | null>(null);
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
   const [search, setSearch] = useState("");
+  const [formatFilter, setFormatFilter] = useState<"all" | "video" | "static" | "fatigued">("all");
   const [loading, setLoading] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -73,14 +74,25 @@ export default function MetaCreativesPage() {
 
   const creatives = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (snapshot?.creatives ?? []).filter(
-      (cr) =>
+    return (snapshot?.creatives ?? []).filter((cr) => {
+      const matchText =
         !q ||
         cr.adName.toLowerCase().includes(q) ||
         (cr.title ?? "").toLowerCase().includes(q) ||
-        cr.campaignName.toLowerCase().includes(q)
-    );
-  }, [snapshot, search]);
+        cr.campaignName.toLowerCase().includes(q);
+      const isVideo = cr.video3sPlays > 0 || cr.hookRate > 0;
+      const isFatigued = cr.frequency >= 3.0 && cr.ctr < 0.85;
+      const matchFormat =
+        formatFilter === "all"
+          ? true
+          : formatFilter === "video"
+            ? isVideo
+            : formatFilter === "static"
+              ? !isVideo
+              : isFatigued;
+      return matchText && matchFormat;
+    });
+  }, [snapshot, search, formatFilter]);
 
   const currency = snapshot?.currency ?? "INR";
 
@@ -160,18 +172,44 @@ export default function MetaCreativesPage() {
           onCustomEndChange={setCustomEnd}
         />
 
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-text-muted">
-            Showing {creatives.length} ad creative{creatives.length === 1 ? "" : "s"} sorted by spend
-          </p>
-          <div className="relative">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-medium text-text-muted">
+              Showing {creatives.length} ad creative{creatives.length === 1 ? "" : "s"} sorted by spend
+            </p>
+            <div className="inline-flex rounded-xl border border-border-subtle bg-bg-surface/80 p-0.5 text-[11px] font-semibold">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "video", label: "Video / Reels" },
+                  { id: "static", label: "Carousel / Static" },
+                  { id: "fatigued", label: "Fatigued" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFormatFilter(opt.id)}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    formatFilter === opt.id
+                      ? "bg-brand-primary text-white"
+                      : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-text-muted" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search creatives..."
-              className="rounded-xl border border-border-subtle bg-bg-surface/80 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-primary"
+              className="w-full rounded-xl border border-border-subtle bg-bg-surface/80 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-primary"
             />
           </div>
         </div>
@@ -179,108 +217,189 @@ export default function MetaCreativesPage() {
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {creatives.map((cr) => {
             const fatigued = cr.frequency >= 3.0 && cr.ctr < 0.85;
+            const isVideo = cr.hookRate > 0 || cr.holdRate > 0 || cr.video3sPlays > 0;
+            const isTop = !fatigued && cr.ctr >= 2.0;
+            const ctrBenchPct = Math.min(100, Math.round((cr.ctr / 3.0) * 100));
+            const linkSharePct =
+              cr.clicks > 0 ? Math.min(100, Math.round((cr.linkClicks / cr.clicks) * 100)) : 0;
+
             return (
-              <div
+              <article
                 key={cr.id}
-                className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle p-4"
+                className="glass-panel hover-card flex flex-col overflow-hidden rounded-2xl border border-border-subtle p-5"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {cr.thumbnailUrl ? (
-                        <img
-                          src={cr.thumbnailUrl}
-                          alt={cr.adName}
-                          className="h-12 w-12 rounded-xl object-cover border border-border-subtle"
-                        />
-                      ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-bg-primary/80 text-brand-primary dark:text-brand-highlight">
-                          {cr.video3sPlays > 0 ? (
-                            <Film className="h-5 w-5" />
-                          ) : (
-                            <ImageIcon className="h-5 w-5" />
-                          )}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold">{cr.adName}</h3>
-                        <p className="truncate text-[11px] text-text-muted">{cr.campaignName}</p>
+                {/* Card Header */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    {cr.thumbnailUrl ? (
+                      <img
+                        src={cr.thumbnailUrl}
+                        alt={cr.adName}
+                        className="h-11 w-11 shrink-0 rounded-xl border border-border-subtle object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-bg-primary/80 text-brand-primary dark:text-brand-highlight">
+                        {isVideo ? (
+                          <Film className="h-5 w-5" />
+                        ) : (
+                          <ImageIcon className="h-5 w-5" />
+                        )}
                       </div>
-                    </div>
-
-                    {fatigued && (
-                      <span className="shrink-0 rounded-full bg-brand-highlight/20 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-brand-highlight">
-                        Fatigue
-                      </span>
                     )}
-                  </div>
-
-                  {(cr.title || cr.body) && (
-                    <div className="mt-3 rounded-xl border border-border-subtle/70 bg-bg-primary/50 p-2.5 text-xs">
-                      {cr.title && <p className="font-semibold">{cr.title}</p>}
-                      {cr.body && (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-text-muted">{cr.body}</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">Spend</span>
-                      <p className="font-semibold tabular-nums">{fmtCurrency(cr.spend, currency)}</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">Results</span>
-                      <p className="font-semibold tabular-nums">{cr.results}</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">CPL</span>
-                      <p className="font-semibold tabular-nums">
-                        {cr.results > 0 ? fmtCurrency(cr.costPerResult, currency) : "—"}
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        title={cr.adName}
+                        className="truncate text-sm font-semibold leading-snug text-text-primary"
+                      >
+                        {cr.adName}
+                      </h3>
+                      <p
+                        title={cr.campaignName}
+                        className="mt-0.5 truncate text-[11px] text-text-muted"
+                      >
+                        {cr.campaignName}
                       </p>
                     </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">CTR</span>
-                      <p className="font-semibold tabular-nums">{cr.ctr}%</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">Freq.</span>
-                      <p className="font-semibold tabular-nums">{cr.frequency.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-text-muted">ROAS</span>
-                      <p className="font-semibold tabular-nums">{cr.roas.toFixed(2)}x</p>
-                    </div>
                   </div>
 
-                  {(cr.hookRate > 0 || cr.holdRate > 0) && (
-                    <div className="space-y-1.5 border-t border-border-subtle/60 pt-2.5 text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="text-text-muted">Video Hook Rate (3s)</span>
-                        <span className="font-semibold tabular-nums">{cr.hookRate}%</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
-                        <div
-                          className="h-full rounded-full bg-brand-primary"
-                          style={{ width: `${Math.min(100, cr.hookRate)}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-text-muted">Hold Rate (ThruPlay)</span>
-                        <span className="font-semibold tabular-nums">{cr.holdRate}%</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
-                        <div
-                          className="h-full rounded-full bg-status-live"
-                          style={{ width: `${Math.min(100, cr.holdRate)}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
+                  {fatigued ? (
+                    <span className="shrink-0 rounded-full border border-brand-highlight/40 bg-brand-highlight/20 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-brand-highlight">
+                      Fatigue
+                    </span>
+                  ) : isTop ? (
+                    <span className="shrink-0 rounded-full border border-status-live/30 bg-status-live/15 px-2 py-0.5 text-[10px] font-semibold text-status-live">
+                      Winner
+                    </span>
+                  ) : null}
                 </div>
-              </div>
+
+                {/* Ad Copy Preview (uniform height across row) */}
+                <div className="mt-3.5 min-h-[72px] rounded-xl border border-border-subtle/70 bg-bg-primary/50 p-3 text-xs">
+                  <p className="truncate font-semibold text-text-primary">
+                    {cr.title || "Ad Creative Preview"}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-text-muted">
+                    {cr.body || "No primary ad copy text available for this placement."}
+                  </p>
+                </div>
+
+                {/* KPI Grid */}
+                <div className="mt-3.5 grid grid-cols-3 gap-x-3 gap-y-2.5 rounded-xl border border-border-subtle/60 bg-bg-primary/35 p-3 text-xs">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Spend
+                    </span>
+                    <p className="mt-0.5 truncate font-semibold tabular-nums">
+                      {fmtCurrency(cr.spend, currency)}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Results
+                    </span>
+                    <p className="mt-0.5 font-semibold tabular-nums">{cr.results}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      CPL
+                    </span>
+                    <p className="mt-0.5 truncate font-semibold tabular-nums">
+                      {cr.results > 0 ? fmtCurrency(cr.costPerResult, currency) : "—"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      CTR
+                    </span>
+                    <p className="mt-0.5 font-semibold tabular-nums">{cr.ctr}%</p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Freq.
+                    </span>
+                    <p
+                      className={`mt-0.5 font-semibold tabular-nums ${
+                        cr.frequency >= 3.0 ? "text-amber-600 dark:text-brand-highlight" : ""
+                      }`}
+                    >
+                      {cr.frequency.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      ROAS
+                    </span>
+                    <p className="mt-0.5 font-semibold tabular-nums">{cr.roas.toFixed(2)}x</p>
+                  </div>
+                </div>
+
+                {/* Bottom Engagement Bars (consistent height on every card) */}
+                <div className="mt-auto pt-3.5">
+                  <div className="space-y-2 border-t border-border-subtle/60 pt-3 text-[11px]">
+                    {isVideo ? (
+                      <>
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="text-text-muted">Video Hook Rate (3s)</span>
+                            <span className="font-semibold tabular-nums">{cr.hookRate}%</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
+                            <div
+                              className="h-full rounded-full bg-brand-primary transition-all"
+                              style={{ width: `${Math.min(100, cr.hookRate)}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="text-text-muted">Hold Rate (ThruPlay)</span>
+                            <span className="font-semibold tabular-nums">{cr.holdRate}%</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
+                            <div
+                              className="h-full rounded-full bg-status-live transition-all"
+                              style={{ width: `${Math.min(100, cr.holdRate)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="text-text-muted">Link Click Quality</span>
+                            <span className="font-semibold tabular-nums">
+                              {cr.linkClicks.toLocaleString()} ({linkSharePct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
+                            <div
+                              className="h-full rounded-full bg-brand-primary transition-all"
+                              style={{ width: `${linkSharePct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="text-text-muted">
+                              CTR vs 3% Goal{cr.cta ? ` • ${cr.cta.replace(/_/g, " ")}` : ""}
+                            </span>
+                            <span className="font-semibold tabular-nums">{cr.ctr}%</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle/70">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                fatigued ? "bg-brand-highlight" : "bg-status-live"
+                              }`}
+                              style={{ width: `${ctrBenchPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </article>
             );
           })}
         </section>

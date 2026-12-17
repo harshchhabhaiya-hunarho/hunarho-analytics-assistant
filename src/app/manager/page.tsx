@@ -15,6 +15,7 @@ import { ExecutiveBriefCard } from "@/components/ExecutiveBriefCard";
 import { MetaExecutiveBriefCard } from "@/components/MetaExecutiveBriefCard";
 import { CrossChannelAttributionCard } from "@/components/CrossChannelAttributionCard";
 import { MetaDateRangesLiveTable } from "@/components/MetaDateRangesLiveTable";
+import { SchoolAdmissionsTrackerCard } from "@/components/SchoolAdmissionsTrackerCard";
 import { AudienceQualityCard } from "@/components/AudienceQualityCard";
 import { KeyEventsFunnelCard } from "@/components/KeyEventsFunnelCard";
 import { PeakHoursHeatmap } from "@/components/PeakHoursHeatmap";
@@ -433,6 +434,13 @@ export default function ManagerExecutivePage() {
           customEnd={customEnd}
           refreshTick={refreshTick}
           onSelectPreset={setDatePreset}
+        />
+
+        <SchoolAdmissionsTrackerCard
+          snapshot={metaSnapshot}
+          selectedAccount="all"
+          datePreset={datePreset}
+          rangeLabel={rangeLabel}
         />
       </main>
     </AuroraBackground>

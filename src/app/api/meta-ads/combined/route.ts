@@ -3,6 +3,7 @@ import { fetchAnalyticsSnapshot } from "@/lib/ga4";
 import { fetchMetaAdsSnapshot } from "@/lib/metaAds";
 import { askGroqCombined } from "@/lib/groq";
 import { askGeminiCombined } from "@/lib/gemini";
+import { resolveMetaAdsIntent, resolveVoiceIntent } from "@/lib/intents";
 import { createChatRecord } from "@/lib/mongodb";
 import {
   type ConversationChannel,
@@ -132,7 +133,24 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const answer = `Across ${dateRangeLabel}, GA4 recorded ${gaSnapshot.todayVisitors.toLocaleString()} visitors (${gaSnapshot.todayPageViews.toLocaleString()} pageviews) on ${gaSnapshot.siteName}, while Meta Ads (${metaSnapshot.accountName}) spent ${fmtMoney(metaSnapshot.spend, metaSnapshot.currency)} for ${metaSnapshot.linkClicks.toLocaleString()} link clicks and ${metaSnapshot.results} results at ${fmtMoney(metaSnapshot.costPerResult, metaSnapshot.currency)} CPL.`;
+    const qLower = query.toLowerCase();
+    const asksAds =
+      /\b(ad|ads|meta|facebook|instagram|fb|ig|spend|spent|cpl|cpc|cpm|ctr|roas|campaign|creative|fatigue|inquir|admission|lead)\b/i.test(
+        qLower
+      );
+    const asksGa =
+      /\b(ga4|website|visitor|visitors|active|page|pages|pageview|city|cities|country|countries|device|mobile|desktop|browser|session|traffic|source)\b/i.test(
+        qLower
+      );
+
+    let answer: string;
+    if (asksAds && !asksGa) {
+      answer = resolveMetaAdsIntent(query, metaSnapshot, dateRangeLabel).answer;
+    } else if (asksGa && !asksAds) {
+      answer = resolveVoiceIntent(query, gaSnapshot, dateRangeLabel).answer;
+    } else {
+      answer = `Across ${dateRangeLabel}, GA4 recorded ${gaSnapshot.todayVisitors.toLocaleString()} visitors (${gaSnapshot.todayPageViews.toLocaleString()} pageviews, ${gaSnapshot.activeUsers} active now) on ${gaSnapshot.siteName}, while Meta Ads (${metaSnapshot.accountName}) spent ${fmtMoney(metaSnapshot.spend, metaSnapshot.currency)} for ${metaSnapshot.linkClicks.toLocaleString()} link clicks and ${metaSnapshot.results} results at ${fmtMoney(metaSnapshot.costPerResult, metaSnapshot.currency)} CPL.`;
+    }
     const followUps = getCombinedFollowUpSuggestions(query);
     await createChatRecord({
       sessionId,

@@ -40,10 +40,10 @@ const META_STARTER_PROMPTS = [
 ];
 
 const COMBINED_STARTER_PROMPTS = [
-  "Compare Meta Ads spend vs GA4 website traffic this week",
+  "Give me an overview of GA4 traffic and Meta Ads this week",
+  "How much did we spend on Meta Ads and how many inquiries came?",
+  "Which website pages and cities bring the most visitors?",
   "How well do Meta link clicks convert into GA4 sessions?",
-  "Which Meta campaign + landing page drives best engagement?",
-  "Give me an executive growth summary across Ads & Web",
 ];
 
 function ChatContent() {
@@ -52,7 +52,7 @@ function ChatContent() {
   const urlSessionId = searchParams.get("sessionId") ?? "";
   const rawSource = searchParams.get("source");
   const initialSource: "ga4" | "meta" | "combined" =
-    rawSource === "meta" ? "meta" : rawSource === "combined" ? "combined" : "ga4";
+    rawSource === "meta" ? "meta" : rawSource === "ga4" ? "ga4" : "combined";
   const site = searchParams.get("site") ?? "avgc-hunarho";
   const account = searchParams.get("account") ?? "all";
   const preset = searchParams.get("preset") ?? "last_7_days";
@@ -245,6 +245,15 @@ function ChatContent() {
             <div className="inline-flex rounded-xl border border-border-subtle bg-bg-surface/80 p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
+                onClick={() => setSource("combined")}
+                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  source === "combined" ? "bg-brand-primary text-white" : "text-text-muted"
+                }`}
+              >
+                GA4 + Ads
+              </button>
+              <button
+                type="button"
                 onClick={() => setSource("ga4")}
                 className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                   source === "ga4" ? "bg-brand-primary text-white" : "text-text-muted"
@@ -260,15 +269,6 @@ function ChatContent() {
                 }`}
               >
                 Meta Ads
-              </button>
-              <button
-                type="button"
-                onClick={() => setSource("combined")}
-                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                  source === "combined" ? "bg-brand-primary text-white" : "text-text-muted"
-                }`}
-              >
-                Combined
               </button>
             </div>
             {messages.length > 0 && (
@@ -428,7 +428,13 @@ function ChatContent() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
-              isListening ? "Listening... tap mic to stop" : "Ask a question about your analytics..."
+              isListening
+                ? "Listening... tap mic to stop"
+                : source === "combined"
+                  ? "Ask anything about GA4 traffic or Meta Ads..."
+                  : source === "meta"
+                    ? "Ask a question about Meta Ads..."
+                    : "Ask a question about your website analytics..."
             }
             className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-2 text-base outline-none sm:text-sm"
           />

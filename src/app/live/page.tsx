@@ -9,7 +9,10 @@ import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 function LiveContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const source = searchParams.get("source") === "meta" ? "meta" : "ga4";
+  const rawSource = searchParams.get("source");
+  const initialSource: "ga4" | "meta" | "combined" =
+    rawSource === "meta" ? "meta" : rawSource === "ga4" ? "ga4" : "combined";
+  const [source, setSource] = useState<"ga4" | "meta" | "combined">(initialSource);
   const site = searchParams.get("site") ?? "avgc-hunarho";
   const account = searchParams.get("account") ?? "all";
   const preset = searchParams.get("preset") ?? "last_7_days";
@@ -22,6 +25,7 @@ function LiveContent() {
   const startedRef = useRef(false);
   const endedRef = useRef(false);
   const turnsRef = useRef(turns);
+  const speakRef = useRef<(text: string) => Promise<void> | void>(() => {});
 
   useEffect(() => {
     turnsRef.current = turns;
@@ -33,13 +37,22 @@ function LiveContent() {
       if (!trimmed) return;
       setLoading(true);
       try {
-        const endpoint = source === "meta" ? "/api/meta-ads" : "/api/analytics";
+        const endpoint =
+          source === "meta"
+            ? "/api/meta-ads"
+            : source === "combined"
+              ? "/api/meta-ads/combined"
+              : "/api/analytics";
         const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             query: trimmed,
-            ...(source === "meta" ? { account } : { site }),
+            ...(source === "meta"
+              ? { account }
+              : source === "combined"
+                ? { site, account }
+                : { site }),
             preset,
             startDate: startDate || undefined,
             endDate: endDate || undefined,
@@ -52,7 +65,7 @@ function LiveContent() {
         if (endedRef.current) return;
         const answer = data.answer ?? data.error ?? "Sorry, I couldn't fetch that data.";
         setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer }]);
-        void speak(answer);
+        void speakRef.current(answer);
       } catch {
         const errMsg = "Sorry, I couldn't reach the analytics server.";
         setTurns((prev) => [...prev, { id: `${Date.now()}`, query: trimmed, answer: errMsg }]);
@@ -60,7 +73,6 @@ function LiveContent() {
         setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [source, account, site, preset, startDate, endDate, sessionId]
   );
 
@@ -68,6 +80,10 @@ function LiveContent() {
     useVoiceAssistant((transcript) => {
       void askLive(transcript);
     });
+
+  useEffect(() => {
+    speakRef.current = speak;
+  }, [speak]);
 
   useEffect(() => {
     if (!startedRef.current) {
@@ -92,7 +108,7 @@ function LiveContent() {
       />
 
       {/* Top Live Header */}
-      <div className="relative z-10 flex items-center justify-center pt-6">
+      <div className="relative z-10 flex flex-col items-center gap-2.5 pt-6">
         <span className="glass-panel inline-flex items-center gap-2 rounded-full border border-status-live/35 bg-gradient-to-r from-[#cdd4fb]/45 via-white/85 to-[#297757]/15 dark:border-border-subtle dark:from-transparent dark:via-transparent dark:to-transparent px-4 py-1.5 text-xs font-semibold tracking-wide">
           <span
             className={`h-2 w-2 rounded-full bg-status-live ${
@@ -107,6 +123,36 @@ function LiveContent() {
             ? "Live • Thinking..."
             : "Live"}
         </span>
+
+        <div className="glass-panel inline-flex rounded-full border border-border-subtle bg-bg-surface/80 p-0.5 text-[11px] font-semibold">
+          <button
+            type="button"
+            onClick={() => setSource("combined")}
+            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+              source === "combined" ? "bg-brand-primary text-white" : "text-text-muted"
+            }`}
+          >
+            GA4 + Ads
+          </button>
+          <button
+            type="button"
+            onClick={() => setSource("ga4")}
+            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+              source === "ga4" ? "bg-brand-primary text-white" : "text-text-muted"
+            }`}
+          >
+            GA4
+          </button>
+          <button
+            type="button"
+            onClick={() => setSource("meta")}
+            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+              source === "meta" ? "bg-brand-primary text-white" : "text-text-muted"
+            }`}
+          >
+            Meta Ads
+          </button>
+        </div>
       </div>
 
       {/* Center Current Request & Response */}
@@ -116,10 +162,14 @@ function LiveContent() {
             {loading
               ? source === "meta"
                 ? "Analyzing Meta Ads data..."
-                : "Analyzing GA4 data..."
+                : source === "combined"
+                  ? "Analyzing GA4 & Meta Ads data..."
+                  : "Analyzing GA4 data..."
               : source === "meta"
                 ? "Speak your Meta Ads question..."
-                : "Speak your analytics question..."}
+                : source === "combined"
+                  ? "Speak about your website or Meta Ads..."
+                  : "Speak your analytics question..."}
           </p>
         ) : (
           <div className="w-full space-y-6">

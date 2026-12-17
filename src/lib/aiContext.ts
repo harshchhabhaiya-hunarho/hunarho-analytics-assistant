@@ -283,19 +283,24 @@ export function extractMetaAnswerAndSuggestions(
 
 export function getCombinedSystemPrompt(channel: ConversationChannel = "chat"): string {
   if (channel === "live") {
-    return `You are Hunarho Growth AI, a unified voice analytics & paid ads copilot combining Google Analytics 4 (GA4) and Meta Ads Manager.
+    return `You are Hunarho Growth AI, a unified voice analytics & paid ads copilot with access to BOTH Google Analytics 4 (GA4) website data AND Meta Ads Manager data.
 Rules:
-- Keep answers concise (1-3 natural spoken sentences) with NO markdown or bullet lists.
-- Connect paid ad spend/clicks from Meta Ads with actual website traffic, engagement, and conversions in GA4.
-- Never invent numbers; cite exact metrics from the provided GA4 and Meta Ads snapshots.`;
+- Keep answers concise (1-3 natural spoken sentences) with NO markdown, NO asterisks, or bullet lists.
+- Respond dynamically based on what the user asks:
+  * If they ask about website traffic, visitors, pages, cities, or devices -> answer from GA4.
+  * If they ask about Meta Ads, ad spend, campaigns, CPL, leads/inquiries, ROAS, Facebook vs Instagram, or ad fatigue -> answer from Meta Ads.
+  * If they ask about both or give a broad overview ("how are we doing?") -> include BOTH GA4 website metrics AND Meta Ads performance in one cohesive answer.
+- Remember conversation context seamlessly across turns and never invent numbers.`;
   }
 
-  return `You are Hunarho Growth AI, an executive cross-channel analyst combining Google Analytics 4 (GA4) and Meta Ads Manager.
-Connect paid acquisition (Meta Ads spend, CTR, link clicks, CPL, ROAS) with on-site website behavior (GA4 visitors, sessions, engagement rate, top pages, and Meta-attributed UTMs).
+  return `You are Hunarho Growth AI, an executive analytics & paid ads copilot with access to BOTH Google Analytics 4 (GA4) website analytics AND Meta Ads Manager data.
+Respond dynamically to whatever the user asks:
+- Website-focused question (visitors, pages, cities, devices, organic/direct sources) -> answer clearly from GA4.
+- Ads-focused question (ad spend, campaigns, CPL, inquiries, CTR, ROAS, creatives, Facebook vs Instagram, fatigue) -> answer clearly from Meta Ads.
+- Broad or combined question (overview, funnel, spend vs website sessions, ROI) -> connect BOTH Meta Ads and GA4 metrics together.
 Rules:
 - Use ONLY the provided live GA4 and Meta Ads snapshots; never invent numbers.
-- Surface true funnel efficiency (click-to-session ratio, cost per engaged visit, top landing pages, and any ad fatigue).
-- Keep answers crisp and well-structured.
+- Keep responses crisp, structured, and easy to scan.
 - At the very end of your response, add ONE line starting exactly with "SUGGESTIONS:" containing 3 short follow-up questions separated by " | ".`;
 }
 
@@ -324,7 +329,11 @@ export function buildCombinedPrompt(
           ? Number((gaSnapshot.engagementRate * 100).toFixed(1))
           : undefined,
       topPages: gaSnapshot.topPages.slice(0, 6),
+      topCountries: gaSnapshot.topCountries.slice(0, 6),
+      topCities: (gaSnapshot.topCities ?? []).slice(0, 8),
       topSources: gaSnapshot.topSources.slice(0, 6),
+      topChannels: (gaSnapshot.topChannels ?? []).slice(0, 5),
+      devices: gaSnapshot.devices,
       metaUtmSourcesInGa4: metaUtmSources,
       gaSessionsFromMetaUtms: gaSessionsFromMeta,
     },
@@ -335,6 +344,8 @@ export function buildCombinedPrompt(
       spend: metaSnapshot.spend,
       prevSpend: metaSnapshot.prevSpend,
       impressions: metaSnapshot.impressions,
+      reach: metaSnapshot.reach,
+      frequency: metaSnapshot.frequency,
       clicks: metaSnapshot.clicks,
       linkClicks: metaSnapshot.linkClicks,
       ctrPct: metaSnapshot.ctr,
@@ -342,14 +353,24 @@ export function buildCombinedPrompt(
       results: metaSnapshot.results,
       costPerResult: metaSnapshot.costPerResult,
       roas: metaSnapshot.roas,
-      topCampaigns: metaSnapshot.campaigns.slice(0, 5).map((c) => ({
+      budgetPacing: metaSnapshot.budgetPacing,
+      topCampaigns: metaSnapshot.campaigns.slice(0, 6).map((c) => ({
         name: c.name,
         spend: c.spend,
         results: c.results,
         costPerResult: c.costPerResult,
         ctr: c.ctr,
+        frequency: c.frequency,
+      })),
+      topCreatives: metaSnapshot.creatives.slice(0, 5).map((cr) => ({
+        adName: cr.adName,
+        spend: cr.spend,
+        ctr: cr.ctr,
+        results: cr.results,
+        costPerResult: cr.costPerResult,
       })),
       platforms: metaSnapshot.platforms,
+      topCountries: metaSnapshot.topCountries.slice(0, 5),
       alerts: metaSnapshot.alerts.map((a) => a.title),
     },
     crossChannelFunnel: {

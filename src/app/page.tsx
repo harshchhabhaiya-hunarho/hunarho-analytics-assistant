@@ -117,8 +117,11 @@ function Sparkline({
 
 const QUICK_COMMANDS = [
   "How many people are active right now?",
+  "How much did we spend on Meta Ads and how many visitors came?",
+  "Which Meta campaign has the lowest cost per inquiry?",
   "How did we perform in the last 1 month?",
   "Which pages are getting the most traffic?",
+  "Compare Facebook vs Instagram ad performance",
   "How many people visited /contact?",
   "Are people on the AVGC Lab page?",
   "Which countries are visitors coming from?",
@@ -138,7 +141,7 @@ const QUICK_COMMANDS = [
   "How many people viewed /about and /ecosystem?",
   "What is our pages per visitor?",
   "Compare this period with the previous period",
-  "Give me a full analytics summary",
+  "Give me a full GA4 and Meta Ads summary",
 ];
 
 export default function Home() {
@@ -638,7 +641,7 @@ export default function Home() {
                 type="text"
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
-                placeholder='Ask e.g. "How many people are on AVGC Lab?"'
+                placeholder='Ask about GA4 traffic or Meta Ads (e.g. "Visitors & ad spend this week?")'
                 className="min-w-0 flex-1 rounded-xl border border-brand-primary/25 bg-white/90 px-4 py-2.5 text-base shadow-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 dark:border-border-subtle dark:bg-bg-primary dark:shadow-none transition sm:text-sm"
               />
               <button

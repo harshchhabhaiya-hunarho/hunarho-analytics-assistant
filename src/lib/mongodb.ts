@@ -76,6 +76,20 @@ declare global {
   var _mongoDateRangeIndexReady: boolean | undefined;
   var _mongoMetaIndexesReady: boolean | undefined;
   var _mongoMetaDateRangeIndexReady: boolean | undefined;
+  var _mongoSchoolTrackerIndexReady: boolean | undefined;
+}
+
+export interface SchoolAdmissionDoc {
+  _id?: ObjectId;
+  accountId: string;
+  preset: string;
+  programName: string;
+  admissionGoal: number;
+  campusVisits: number;
+  enrolledStudents: number;
+  avgAnnualFee: number;
+  notes?: string;
+  updatedAt: Date;
 }
 
 function getMongoClient(): Promise<MongoClient> | null {
@@ -145,6 +159,17 @@ async function getMetaDateRangesCollection(): Promise<Collection<MetaDateRangeSn
   if (!global._mongoMetaDateRangeIndexReady) {
     await col.createIndex({ accountId: 1, preset: 1 }, { unique: true });
     global._mongoMetaDateRangeIndexReady = true;
+  }
+  return col;
+}
+
+async function getSchoolAdmissionsCollection(): Promise<Collection<SchoolAdmissionDoc> | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const col = db.collection<SchoolAdmissionDoc>("school_admissions");
+  if (!global._mongoSchoolTrackerIndexReady) {
+    await col.createIndex({ accountId: 1, preset: 1, programName: 1 }, { unique: true });
+    global._mongoSchoolTrackerIndexReady = true;
   }
   return col;
 }
@@ -454,5 +479,69 @@ export async function listMetaDateRangeRows(
   } catch (err) {
     console.error("MongoDB listMetaDateRangeRows error:", err);
     return [];
+  }
+}
+
+// ==========================================
+// School Owner Admissions Tracker CRUD
+// ==========================================
+
+export async function listSchoolAdmissionRecords(
+  accountId: string,
+  preset?: string
+): Promise<SchoolAdmissionDoc[]> {
+  try {
+    const col = await getSchoolAdmissionsCollection();
+    if (!col) return [];
+    const filter: Record<string, string> = { accountId };
+    if (preset) filter.preset = preset;
+    return col.find(filter).sort({ updatedAt: -1 }).toArray();
+  } catch (err) {
+    console.error("MongoDB listSchoolAdmissionRecords error:", err);
+    return [];
+  }
+}
+
+export async function upsertSchoolAdmissionRecord(
+  input: Omit<SchoolAdmissionDoc, "_id" | "updatedAt">
+): Promise<SchoolAdmissionDoc | null> {
+  try {
+    const col = await getSchoolAdmissionsCollection();
+    if (!col) return null;
+    const now = new Date();
+    await col.updateOne(
+      {
+        accountId: input.accountId,
+        preset: input.preset,
+        programName: input.programName,
+      },
+      {
+        $set: {
+          ...input,
+          updatedAt: now,
+        },
+      },
+      { upsert: true }
+    );
+    return await col.findOne({
+      accountId: input.accountId,
+      preset: input.preset,
+      programName: input.programName,
+    });
+  } catch (err) {
+    console.error("MongoDB upsertSchoolAdmissionRecord error:", err);
+    return null;
+  }
+}
+
+export async function deleteSchoolAdmissionRecord(id: string): Promise<boolean> {
+  try {
+    const col = await getSchoolAdmissionsCollection();
+    if (!col || !ObjectId.isValid(id)) return false;
+    const res = await col.deleteOne({ _id: new ObjectId(id) });
+    return res.deletedCount > 0;
+  } catch (err) {
+    console.error("MongoDB deleteSchoolAdmissionRecord error:", err);
+    return false;
   }
 }
