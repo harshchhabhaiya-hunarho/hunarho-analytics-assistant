@@ -29,6 +29,7 @@ import { DateRangePicker } from "../components/DateRangePicker";
 import { AnalyticsTrendChart } from "../components/AnalyticsTrendChart";
 import { DevicePieCard } from "../components/DevicePieCard";
 import { NavTabs } from "../components/NavTabs";
+import { StatInfoButton } from "../components/StatInfoButton";
 
 interface ChatEntry {
   id: string;
@@ -747,12 +748,22 @@ export default function Home() {
         {/* Bento KPI Stats */}
         <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {/* Featured Live Card */}
-          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-status-live/40 bg-gradient-to-br from-[#297757]/[0.09] via-transparent to-[#cdd4fb]/[0.15] dark:border-brand-primary/30 dark:from-transparent dark:to-transparent p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
-            <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                Active Users
-              </span>
+          <div className={`glass-panel hover-card relative col-span-2 flex flex-col justify-between rounded-2xl border border-status-live/40 bg-gradient-to-br from-[#297757]/[0.09] via-transparent to-[#cdd4fb]/[0.15] hover:z-30 focus-within:z-30 dark:border-brand-primary/30 dark:from-transparent dark:to-transparent p-4 sm:p-5 lg:col-span-1 lg:row-span-2 ${activeUsersFlash.cardFlashClass}`}>
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+              <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-status-live/15 blur-2xl" />
+            </div>
+            <div className="relative flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  Active Users
+                </span>
+                <StatInfoButton
+                  title="Active Users (Live 30m)"
+                  description="Unique users active on your website within GA4's real-time 30-minute window, refreshed every 45 seconds."
+                  formula="GA4 runRealtimeReport(activeUsers)"
+                  comparison="((Current 30m − Previous Snapshot) ÷ Previous) × 100"
+                />
+              </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-live/15 px-2.5 py-0.5 text-[10px] font-semibold text-status-live">
                 <span className="h-1.5 w-1.5 rounded-full bg-status-live animate-pulse" />
                 Live 30m
@@ -787,12 +798,20 @@ export default function Home() {
             </div>
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${visitorsFlash.cardFlashClass}`}>
-            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              {datePreset === "today"
-                ? "Today's Visitors"
-                : `Visitors (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
-            </span>
+          <div className={`glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5 ${visitorsFlash.cardFlashClass}`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {datePreset === "today"
+                  ? "Today's Visitors"
+                  : `Visitors (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
+              </span>
+              <StatInfoButton
+                title="Total Visitors"
+                description="Unique active users who visited the selected property across the chosen date range."
+                formula="GA4 activeUsers (selected range)"
+                comparison="((Current Visitors − Prev Period) ÷ Prev Period) × 100"
+              />
+            </div>
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
@@ -817,12 +836,21 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${pageViewsFlash.cardFlashClass}`}>
-            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              {datePreset === "today"
-                ? "Today's Pageviews"
-                : `Pageviews (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
-            </span>
+          <div className={`glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5 ${pageViewsFlash.cardFlashClass}`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {datePreset === "today"
+                  ? "Today's Pageviews"
+                  : `Pageviews (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
+              </span>
+              <StatInfoButton
+                title="Total Pageviews"
+                description="Total pages and screens viewed across all sessions in the selected date range (repeated views count)."
+                formula="GA4 screenPageViews (selected range)"
+                comparison="((Current Pageviews − Prev Period) ÷ Prev Period) × 100"
+                align="right"
+              />
+            </div>
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
@@ -847,10 +875,19 @@ export default function Home() {
             />
           </div>
 
-          <div className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5 ${ratioFlash.cardFlashClass}`}>
-            <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Pages / Visitor
-            </span>
+          <div className={`glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5 ${ratioFlash.cardFlashClass}`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Pages / Visitor
+              </span>
+              <StatInfoButton
+                title="Pages per Visitor"
+                description="Measures browsing depth — the average number of pages viewed by each visitor in the selected period."
+                formula="screenPageViews ÷ activeUsers"
+                comparison="((Current Ratio − Prev Ratio) ÷ Prev Ratio) × 100"
+                align="left-to-right"
+              />
+            </div>
             {snapshot === null && snapshotLoading ? (
               <div className="mt-3 h-8 w-16 animate-pulse rounded-lg bg-border-subtle/60" />
             ) : (
@@ -892,11 +929,19 @@ export default function Home() {
             />
           </div>
 
-          <div className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                Top Country
-              </span>
+          <div className="glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-status-live/75 bg-gradient-to-br from-[#297757]/[0.07] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  Top Country
+                </span>
+                <StatInfoButton
+                  title="Top Country"
+                  description="Country sending the highest number of active users during the selected period."
+                  formula="max(country.activeUsers) in selected range"
+                  align="right-to-left"
+                />
+              </div>
               <span className="text-[11px] text-status-live font-semibold">
                 {snapshot?.topCountries?.[0] ? `${snapshot.topCountries[0].activeUsers} live` : ""}
               </span>
@@ -910,14 +955,22 @@ export default function Home() {
             )}
           </div>
 
-          <div className="glass-panel hover-card col-span-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.13] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 lg:col-span-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                {datePreset === "today"
-                  ? "Top Traffic Source Today"
-                  : `Top Source (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
-              </span>
-              <span className="text-[11px] font-semibold text-brand-primary dark:text-brand-highlight">
+          <div className="glass-panel hover-card relative col-span-2 rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight/85 bg-gradient-to-br from-[#ffc53a]/[0.13] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 lg:col-span-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  {datePreset === "today"
+                    ? "Top Traffic Source Today"
+                    : `Top Source (${DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? ""})`}
+                </span>
+                <StatInfoButton
+                  title="Top Traffic Source"
+                  description="Highest-volume acquisition source and medium driving sessions in the selected range."
+                  formula="max(sessionSourceMedium.sessions)"
+                  align="right"
+                />
+              </div>
+              <span className="shrink-0 text-[11px] font-semibold text-brand-primary dark:text-brand-highlight">
                 {snapshot?.topSources?.[0] ? `${snapshot.topSources[0].sessions} sessions` : ""}
               </span>
             </div>

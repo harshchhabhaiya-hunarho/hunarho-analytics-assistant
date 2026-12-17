@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, FileText, RefreshCw } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
 import { buildDeterministicBrief } from "@/lib/executiveSummary";
+import { StatInfoButton } from "@/components/StatInfoButton";
 
 interface ExecutiveBriefCardProps {
   snapshot: AnalyticsSnapshot | null;
@@ -82,14 +83,22 @@ export function ExecutiveBriefCard({
   };
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-brand-primary/25 border-t-2 border-t-brand-primary bg-gradient-to-br from-[#cdd4fb]/[0.25] via-transparent to-[#ffc53a]/[0.10] dark:border-t-brand-primary/25 dark:from-transparent dark:to-transparent p-5">
+    <section className="glass-panel hover-card relative rounded-2xl border border-brand-primary/25 border-t-2 border-t-brand-primary bg-gradient-to-br from-[#cdd4fb]/[0.25] via-transparent to-[#ffc53a]/[0.10] hover:z-30 focus-within:z-30 dark:border-t-brand-primary/25 dark:from-transparent dark:to-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-primary/15 text-brand-primary dark:text-brand-highlight">
             <FileText className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold">Analytics Summary</h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold">Analytics Summary</h3>
+              <StatInfoButton
+                title="Analytics Summary"
+                description="Generates a 3-bullet executive briefing from your live GA4 snapshot and period-over-period comparisons."
+                formula="Groq → Gemini → buildDeterministicBrief(snapshot)"
+                comparison="Compares Visitors & Pageviews against previous matching window"
+              />
+            </div>
             <p className="text-[11px] text-text-muted">
               {snapshot?.siteName ?? "Hunarho"} • {rangeLabel}
               {aiBullets ? " • AI Summary" : " • Live Summary"}

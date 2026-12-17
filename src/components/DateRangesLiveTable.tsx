@@ -6,6 +6,7 @@ import type { DatePreset } from "@/lib/dateRange";
 import { downloadCsv } from "@/lib/exportCsv";
 import { useValueFlash } from "@/hooks/useValueFlash";
 import { EngagementBadge } from "@/components/ReportTableHelpers";
+import { StatInfoButton } from "@/components/StatInfoButton";
 import type { DateRangeRow } from "@/app/api/analytics/ranges/route";
 
 interface DateRangesLiveTableProps {
@@ -117,12 +118,20 @@ export function DateRangesLiveTable({
   };
 
   return (
-    <section className="glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+    <section className="glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.18] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CalendarRange className="h-4 w-4 text-brand-primary dark:text-brand-highlight" />
           <div>
-            <h3 className="text-sm font-semibold">All Date Filters &amp; Ranges Overview</h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold">All Date Filters &amp; Ranges Overview</h3>
+              <StatInfoButton
+                title="All Date Filters & Ranges"
+                description="Live MongoDB-synced comparison across every preset period; click any row to apply that filter."
+                formula="vs Prev = ((Visitors − Prev) ÷ Prev) × 100 | Pages/Visitor = Pageviews ÷ Visitors"
+                comparison="Eng Rate = (engagedSessions ÷ sessions) × 100"
+              />
+            </div>
             <p className="text-[11px] text-text-muted">
               Click any row to apply filter • Updates automatically in real time
             </p>

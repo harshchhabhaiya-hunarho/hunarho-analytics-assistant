@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import Script from "next/script";
+import { ThemeSync } from "@/components/ThemeSync";
 import "./globals.css";
 
 const inter = Inter({
@@ -23,7 +25,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className={inter.variable}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <Script src="/theme-init.js" strategy="beforeInteractive" />
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

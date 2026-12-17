@@ -2,6 +2,7 @@
 
 import { Target, Zap } from "lucide-react";
 import type { AnalyticsSnapshot } from "@/lib/ga4";
+import { StatInfoButton } from "@/components/StatInfoButton";
 
 interface KeyEventsFunnelCardProps {
   snapshot: AnalyticsSnapshot | null;
@@ -24,13 +25,22 @@ export function KeyEventsFunnelCard({ snapshot, rangeLabel }: KeyEventsFunnelCar
     visitors > 0 ? ((contactViews / visitors) * 100).toFixed(1) : "0.0";
 
   return (
-    <div className="glass-panel hover-card flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-5">
+    <div className="glass-panel hover-card relative flex flex-col justify-between rounded-2xl border border-border-subtle border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.12] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-5">
       <div>
         <div className="flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
-            <Zap className="h-4 w-4 text-brand-highlight" />
-            Key Events &amp; Lead Funnel
-          </h3>
+          <div className="flex items-center gap-1.5">
+            <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
+              <Zap className="h-4 w-4 text-brand-highlight" />
+              Key Events &amp; Lead Funnel
+            </h3>
+            <StatInfoButton
+              title="Key Events & Lead Funnel"
+              description="Tracks top GA4 events alongside /contact page intent conversion relative to total visitors."
+              formula="/contact Intent Rate = (/contact views ÷ activeUsers) × 100"
+              comparison="Bars scale by (eventCount ÷ max(eventCount)) × 100"
+              align="left-to-right"
+            />
+          </div>
           <span className="h-2 w-2 rounded-full bg-brand-highlight" />
         </div>
 

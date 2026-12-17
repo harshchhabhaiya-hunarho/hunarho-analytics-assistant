@@ -132,12 +132,25 @@ export async function createSnapshotRecord(
 
 export async function listSnapshotRecords(
   limit = 48,
-  siteId?: string
+  siteId?: string,
+  skip = 0
 ): Promise<AnalyticsSnapshotDoc[]> {
   const col = await getSnapshotsCollection();
   if (!col) return [];
   const filter = siteId ? { siteId } : {};
-  return col.find(filter).sort({ recordedAt: -1 }).limit(limit).toArray();
+  return col
+    .find(filter)
+    .sort({ recordedAt: -1 })
+    .skip(Math.max(skip, 0))
+    .limit(limit)
+    .toArray();
+}
+
+export async function countSnapshotRecords(siteId?: string): Promise<number> {
+  const col = await getSnapshotsCollection();
+  if (!col) return 0;
+  const filter = siteId ? { siteId } : {};
+  return col.countDocuments(filter);
 }
 
 export async function deleteSnapshotRecord(id: string): Promise<boolean> {

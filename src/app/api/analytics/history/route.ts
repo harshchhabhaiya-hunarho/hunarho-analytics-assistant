@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchAnalyticsSnapshot } from "@/lib/ga4";
 import {
+  countSnapshotRecords,
   createSnapshotRecord,
   deleteDemoSnapshotRecords,
   deleteSnapshotRecord,
@@ -9,11 +10,21 @@ import {
 
 export async function GET(req: NextRequest) {
   try {
-    const limit = Number(req.nextUrl.searchParams.get("limit") ?? 48);
+    const rawLimit = Number(req.nextUrl.searchParams.get("limit") ?? 48);
+    const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 48, 1), 200);
+    const rawPage = Number(req.nextUrl.searchParams.get("page") ?? 1);
+    const page = Math.max(Number.isFinite(rawPage) ? Math.floor(rawPage) : 1, 1);
     const siteId = req.nextUrl.searchParams.get("site") || undefined;
-    const records = await listSnapshotRecords(Math.min(Math.max(limit, 1), 200), siteId);
+    const skip = (page - 1) * limit;
+
+    const [records, total] = await Promise.all([
+      listSnapshotRecords(limit, siteId, skip),
+      countSnapshotRecords(siteId),
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
     return NextResponse.json(
-      { records },
+      { records, total, page, limit, totalPages },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
@@ -22,9 +33,10 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   try {
-    const snapshot = await fetchAnalyticsSnapshot();
+    const siteId = req.nextUrl.searchParams.get("site") || undefined;
+    const snapshot = await fetchAnalyticsSnapshot(siteId);
     const record = await createSnapshotRecord(snapshot);
     return NextResponse.json({ record }, { status: 201 });
   } catch (error) {

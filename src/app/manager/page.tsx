@@ -16,6 +16,7 @@ import { KeyEventsFunnelCard } from "@/components/KeyEventsFunnelCard";
 import { PeakHoursHeatmap } from "@/components/PeakHoursHeatmap";
 import { DateRangesLiveTable } from "@/components/DateRangesLiveTable";
 import { NavTabs } from "@/components/NavTabs";
+import { StatInfoButton } from "@/components/StatInfoButton";
 
 interface SiteOption {
   id: string;
@@ -244,12 +245,19 @@ export default function ManagerExecutivePage() {
         {/* Executive KPI Strip */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 print:grid-cols-4 print:gap-3">
           <div
-            className={`glass-panel hover-card rounded-2xl border border-status-live/35 bg-gradient-to-br from-[#297757]/[0.08] via-transparent to-transparent dark:border-status-live/30 dark:from-transparent p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}
+            className={`glass-panel hover-card relative rounded-2xl border border-status-live/35 bg-gradient-to-br from-[#297757]/[0.08] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-status-live/30 dark:from-transparent p-4 sm:p-5 ${activeUsersFlash.cardFlashClass}`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
-                Active Users
-              </span>
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                  Active Users
+                </span>
+                <StatInfoButton
+                  title="Active Users (Live 30m)"
+                  description="Users active on the selected property in GA4's real-time 30-minute window."
+                  formula="GA4 runRealtimeReport(activeUsers)"
+                />
+              </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-status-live/15 px-2 py-0.5 text-[10px] font-semibold text-status-live">
                 <span className="h-1.5 w-1.5 rounded-full bg-status-live animate-pulse" />
                 Live 30m
@@ -263,12 +271,21 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}
+            className={`glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-brand-primary/80 bg-gradient-to-br from-[#cdd4fb]/[0.24] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${visitorsFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
-                Visitors ({rangeLabel})
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                  Visitors ({rangeLabel})
+                </span>
+                <StatInfoButton
+                  title="Visitors"
+                  description="Unique active users recorded across the selected date range."
+                  formula="GA4 activeUsers (selected range)"
+                  comparison="((Current Visitors − Prev Period) ÷ Prev Period) × 100"
+                  align="right-to-left"
+                />
+              </div>
               {visitorsPct !== undefined && (
                 <span
                   className={`shrink-0 text-[11px] font-semibold tabular-nums ${
@@ -289,12 +306,20 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}
+            className={`glass-panel hover-card relative rounded-2xl border border-border-subtle border-t-2 border-t-[#36348E]/70 bg-gradient-to-br from-[#cdd4fb]/[0.22] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-border-subtle dark:from-transparent p-4 sm:p-5 ${pageViewsFlash.cardFlashClass}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
-                Pageviews ({rangeLabel})
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                  Pageviews ({rangeLabel})
+                </span>
+                <StatInfoButton
+                  title="Pageviews"
+                  description="Total pages and screens viewed during the selected date range."
+                  formula="GA4 screenPageViews (selected range)"
+                  comparison="((Current Pageviews − Prev Period) ÷ Prev Period) × 100"
+                />
+              </div>
               {viewsPct !== undefined && (
                 <span
                   className={`shrink-0 text-[11px] font-semibold tabular-nums ${
@@ -315,12 +340,20 @@ export default function ManagerExecutivePage() {
           </div>
 
           <div
-            className={`glass-panel hover-card rounded-2xl border border-brand-primary/30 border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent dark:border-t-brand-primary/30 dark:from-transparent p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}
+            className={`glass-panel hover-card relative rounded-2xl border border-brand-primary/30 border-t-2 border-t-brand-highlight bg-gradient-to-br from-[#ffc53a]/[0.16] via-transparent to-transparent hover:z-30 focus-within:z-30 dark:border-t-brand-primary/30 dark:from-transparent p-4 sm:p-5 ${ratioFlash.cardFlashClass}`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
-                Pages / Visitor
-              </span>
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted sm:text-[11px]">
+                  Pages / Visitor
+                </span>
+                <StatInfoButton
+                  title="Pages per Visitor"
+                  description="Average pages viewed per unique visitor during the selected period."
+                  formula="screenPageViews ÷ activeUsers"
+                  align="right"
+                />
+              </div>
               <span className="text-[10px] font-semibold text-brand-primary dark:text-brand-highlight">
                 Depth
               </span>
